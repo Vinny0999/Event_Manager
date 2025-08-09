@@ -1,0 +1,210 @@
+<!-- Tickets Management Container -->
+<div class="tickets-container">
+  <!-- Page Header -->
+  <div class="page-header">
+    <div class="header-content">
+      <h1>My Tickets</h1>
+      <p>Manage and view all your event tickets</p>
+    </div>
+    <div class="header-actions">
+      <button mat-raised-button color="primary" (click)="browseEvents()">
+        <mat-icon>search</mat-icon>
+        Browse Events
+      </button>
+    </div>
+  </div>
+
+  <!-- Loading State -->
+  <div class="loading-container" *ngIf="loading">
+    <mat-spinner diameter="50"></mat-spinner>
+    <p>Loading your tickets...</p>
+  </div>
+
+  <!-- Tickets Content -->
+  <div class="tickets-content" *ngIf="!loading">
+    <!-- Filters and Search -->
+    <mat-card class="filters-card">
+      <mat-card-content>
+        <div class="filters-row">
+          <mat-form-field appearance="outline" class="search-field">
+            <mat-label>Search tickets</mat-label>
+            <input matInput [(ngModel)]="searchTerm" (input)="filterTickets()" placeholder="Search by event name...">
+            <mat-icon matSuffix>search</mat-icon>
+          </mat-form-field>
+          
+          <mat-form-field appearance="outline">
+            <mat-label>Status</mat-label>
+            <mat-select [(value)]="selectedStatus" (selectionChange)="filterTickets()">
+              <mat-option value="">All Statuses</mat-option>
+              <mat-option value="active">Active</mat-option>
+              <mat-option value="used">Used</mat-option>
+              <mat-option value="cancelled">Cancelled</mat-option>
+            </mat-select>
+          </mat-form-field>
+          
+          <mat-form-field appearance="outline">
+            <mat-label>Date Range</mat-label>
+            <mat-select [(value)]="selectedDateRange" (selectionChange)="filterTickets()">
+              <mat-option value="">All Dates</mat-option>
+              <mat-option value="upcoming">Upcoming</mat-option>
+              <mat-option value="past">Past Events</mat-option>
+              <mat-option value="this-month">This Month</mat-option>
+            </mat-select>
+          </mat-form-field>
+        </div>
+      </mat-card-content>
+    </mat-card>
+
+    <!-- Tickets List -->
+    <div class="tickets-list" *ngIf="filteredTickets.length > 0; else noTicketsTemplate">
+      <div class="ticket-card" *ngFor="let ticket of filteredTickets" [class]="'status-' + ticket.status">
+        <div class="ticket-header">
+          <div class="event-image">
+            <img [src]="ticket.event.image || '/assets/images/default-event.jpg'" [alt]="ticket.event.title">
+          </div>
+          <div class="ticket-info">
+            <h3 class="event-title">{{ ticket.event.title }}</h3>
+            <div class="ticket-details">
+              <div class="detail-item">
+                <mat-icon>confirmation_number</mat-icon>
+                <span>{{ ticket.ticketType }} - #{{ ticket.ticketNumber }}</span>
+              </div>
+              <div class="detail-item">
+                <mat-icon>event</mat-icon>
+                <span>{{ ticket.event.dateTime | date:'fullDate' }} at {{ ticket.event.dateTime | date:'shortTime' }}</span>
+              </div>
+              <div class="detail-item">
+                <mat-icon>location_on</mat-icon>
+                <span>{{ ticket.event.venue.name }}, {{ ticket.event.venue.city }}</span>
+              </div>
+              <div class="detail-item">
+                <mat-icon>attach_money</mat-icon>
+                <span>${{ ticket.price | number:'1.2-2' }}</span>
+              </div>
+            </div>
+          </div>
+          <div class="ticket-status">
+            <mat-chip [class]="'status-chip-' + ticket.status">
+              <mat-icon>{{ getStatusIcon(ticket.status) }}</mat-icon>
+              {{ ticket.status | titlecase }}
+            </mat-chip>
+          </div>
+        </div>
+        
+        <div class="ticket-actions">
+          <button mat-stroked-button (click)="viewEventDetails(ticket.event._id)">
+            <mat-icon>info</mat-icon>
+            Event Details
+          </button>
+          
+          <button mat-stroked-button *ngIf="ticket.status === 'active'" (click)="downloadTicket(ticket._id)">
+            <mat-icon>download</mat-icon>
+            Download
+          </button>
+          
+          <button mat-stroked-button *ngIf="ticket.status === 'active'" (click)="showQRCode(ticket)">
+            <mat-icon>qr_code</mat-icon>
+            QR Code
+          </button>
+          
+          <button mat-stroked-button color="warn" *ngIf="ticket.status === 'active' && canCancelTicket(ticket)" (click)="cancelTicket(ticket._id)">
+            <mat-icon>cancel</mat-icon>
+            Cancel
+          </button>
+          
+          <button mat-stroked-button *ngIf="ticket.status === 'active'" (click)="transferTicket(ticket._id)">
+            <mat-icon>send</mat-icon>
+            Transfer
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- No Tickets Template -->
+    <ng-template #noTicketsTemplate>
+      <div class="empty-state">
+        <mat-icon class="empty-icon">confirmation_number</mat-icon>
+        <h2>No Tickets Found</h2>
+        <p *ngIf="searchTerm || selectedStatus || selectedDateRange; else noTicketsAtAll">
+          No tickets match your current filters. Try adjusting your search criteria.
+        </p>
+        <ng-template #noTicketsAtAll>
+          <p>You haven't purchased any tickets yet. Start exploring events to find something interesting!</p>
+        </ng-template>
+        <button mat-raised-button color="primary" (click)="browseEvents()">
+          <mat-icon>search</mat-icon>
+          Browse Events
+        </button>
+      </div>
+    </ng-template>
+  </div>
+</div>
+
+<!-- QR Code Dialog -->
+<ng-template #qrCodeDialog>
+  <div class="qr-dialog-content">
+    <h2 mat-dialog-title>Ticket QR Code</h2>
+    <mat-dialog-content>
+      <div class="qr-code-container">
+        <div class="qr-code-placeholder">
+          <!-- QR Code would be generated here -->
+          <mat-icon>qr_code</mat-icon>
+          <p>QR Code for Ticket #{{ selectedTicket?.ticketNumber }}</p>
+        </div>
+        <div class="qr-instructions">
+          <h4>Instructions:</h4>
+          <ul>
+            <li>Show this QR code at the event entrance</li>
+            <li>Make sure your screen brightness is high</li>
+            <li>Have a backup screenshot ready</li>
+          </ul>
+        </div>
+      </div>
+    </mat-dialog-content>
+    <mat-dialog-actions align="end">
+      <button mat-button mat-dialog-close>Close</button>
+      <button mat-raised-button color="primary" (click)="downloadQRCode()">
+        <mat-icon>download</mat-icon>
+        Download
+      </button>
+    </mat-dialog-actions>
+  </div>
+</ng-template>
+
+<!-- Transfer Ticket Dialog -->
+<ng-template #transferDialog>
+  <div class="transfer-dialog-content">
+    <h2 mat-dialog-title>Transfer Ticket</h2>
+    <mat-dialog-content>
+      <form [formGroup]="transferForm" class="transfer-form">
+        <mat-form-field appearance="outline" class="full-width">
+          <mat-label>Recipient Email</mat-label>
+          <input matInput formControlName="recipientEmail" placeholder="Enter recipient's email">
+          <mat-error *ngIf="transferForm.get('recipientEmail')?.hasError('required')">
+            Email is required
+          </mat-error>
+          <mat-error *ngIf="transferForm.get('recipientEmail')?.hasError('email')">
+            Please enter a valid email
+          </mat-error>
+        </mat-form-field>
+        
+        <mat-form-field appearance="outline" class="full-width">
+          <mat-label>Message (Optional)</mat-label>
+          <textarea matInput formControlName="message" rows="3" placeholder="Add a personal message..."></textarea>
+        </mat-form-field>
+        
+        <div class="transfer-warning">
+          <mat-icon>warning</mat-icon>
+          <p>Once transferred, you will no longer have access to this ticket. The transfer cannot be undone.</p>
+        </div>
+      </form>
+    </mat-dialog-content>
+    <mat-dialog-actions align="end">
+      <button mat-button mat-dialog-close>Cancel</button>
+      <button mat-raised-button color="primary" [disabled]="transferForm.invalid" (click)="confirmTransfer()">
+        <mat-icon>send</mat-icon>
+        Transfer Ticket
+      </button>
+    </mat-dialog-actions>
+  </div>
+</ng-template>

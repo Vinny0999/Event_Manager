@@ -1,0 +1,42 @@
+# Dependencies
+node_modules/
+
+# Environment variables
+.env
+
+# IDE files
+.idea/
+.vscode/
+*.sublime-*
+
+# Logs
+logs
+*.log
+npm-debug.log*
+
+# Angular
+.angular/
+dist/
+
+# System Files
+.DS_Store
+Thumbs.db
+
+# Testing
+coverage/
+
+# Temporary files
+*.swp
+*.swo
+*~
+
+# Build files
+build/
+dist/
+out/
+
+# Local development
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local

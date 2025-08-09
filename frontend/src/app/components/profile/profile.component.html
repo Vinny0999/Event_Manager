@@ -1,0 +1,310 @@
+<!-- Profile Container -->
+<div class="profile-container">
+  <!-- Profile Header -->
+  <div class="profile-header">
+    <div class="header-content">
+      <div class="avatar-section">
+        <div class="avatar-container">
+          <img [src]="user?.avatar || '/assets/images/default-avatar.jpg'" [alt]="user?.firstName" class="avatar-image">
+          <button mat-fab color="primary" class="avatar-edit-btn" (click)="changeAvatar()">
+            <mat-icon>camera_alt</mat-icon>
+          </button>
+        </div>
+      </div>
+      <div class="user-info">
+        <h1>{{ user?.firstName }} {{ user?.lastName }}</h1>
+        <p class="user-email">{{ user?.email }}</p>
+        <div class="user-badges">
+          <mat-chip class="role-chip" [class]="'role-' + user?.role">
+            <mat-icon>{{ getRoleIcon(user?.role) }}</mat-icon>
+            {{ user?.role | titlecase }}
+          </mat-chip>
+          <mat-chip class="status-chip" [class]="user?.isVerified ? 'verified' : 'unverified'">
+            <mat-icon>{{ user?.isVerified ? 'verified' : 'warning' }}</mat-icon>
+            {{ user?.isVerified ? 'Verified' : 'Unverified' }}
+          </mat-chip>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Loading State -->
+  <div class="loading-container" *ngIf="loading">
+    <mat-spinner diameter="50"></mat-spinner>
+    <p>Loading profile...</p>
+  </div>
+
+  <!-- Profile Content -->
+  <div class="profile-content" *ngIf="!loading">
+    <div class="content-grid">
+      <!-- Left Column -->
+      <div class="left-column">
+        <!-- Personal Information -->
+        <mat-card class="section-card">
+          <mat-card-header>
+            <mat-card-title>
+              <mat-icon>person</mat-icon>
+              Personal Information
+            </mat-card-title>
+            <div class="card-actions">
+              <button mat-icon-button (click)="editPersonalInfo()" [disabled]="editingPersonalInfo">
+                <mat-icon>{{ editingPersonalInfo ? 'close' : 'edit' }}</mat-icon>
+              </button>
+            </div>
+          </mat-card-header>
+          <mat-card-content>
+            <form [formGroup]="personalInfoForm" *ngIf="editingPersonalInfo; else personalInfoDisplay">
+              <div class="form-row">
+                <mat-form-field appearance="outline">
+                  <mat-label>First Name</mat-label>
+                  <input matInput formControlName="firstName">
+                  <mat-error *ngIf="personalInfoForm.get('firstName')?.hasError('required')">
+                    First name is required
+                  </mat-error>
+                </mat-form-field>
+                <mat-form-field appearance="outline">
+                  <mat-label>Last Name</mat-label>
+                  <input matInput formControlName="lastName">
+                  <mat-error *ngIf="personalInfoForm.get('lastName')?.hasError('required')">
+                    Last name is required
+                  </mat-error>
+                </mat-form-field>
+              </div>
+              <mat-form-field appearance="outline" class="full-width">
+                <mat-label>Phone Number</mat-label>
+                <input matInput formControlName="phone" placeholder="+1 (555) 123-4567">
+              </mat-form-field>
+              <div class="form-actions">
+                <button mat-button (click)="cancelPersonalInfoEdit()">Cancel</button>
+                <button mat-raised-button color="primary" (click)="savePersonalInfo()" [disabled]="personalInfoForm.invalid">
+                  Save Changes
+                </button>
+              </div>
+            </form>
+            
+            <ng-template #personalInfoDisplay>
+              <div class="info-grid">
+                <div class="info-item">
+                  <label>First Name</label>
+                  <span>{{ user?.firstName }}</span>
+                </div>
+                <div class="info-item">
+                  <label>Last Name</label>
+                  <span>{{ user?.lastName }}</span>
+                </div>
+                <div class="info-item">
+                  <label>Email</label>
+                  <span>{{ user?.email }}</span>
+                </div>
+                <div class="info-item">
+                  <label>Phone</label>
+                  <span>{{ user?.phone || 'Not provided' }}</span>
+                </div>
+                <div class="info-item">
+                  <label>Member Since</label>
+                  <span>{{ user?.createdAt | date:'mediumDate' }}</span>
+                </div>
+              </div>
+            </ng-template>
+          </mat-card-content>
+        </mat-card>
+
+        <!-- Security Settings -->
+        <mat-card class="section-card">
+          <mat-card-header>
+            <mat-card-title>
+              <mat-icon>security</mat-icon>
+              Security Settings
+            </mat-card-title>
+          </mat-card-header>
+          <mat-card-content>
+            <div class="security-options">
+              <div class="security-item">
+                <div class="security-info">
+                  <h4>Password</h4>
+                  <p>Last changed {{ getPasswordLastChanged() }}</p>
+                </div>
+                <button mat-stroked-button (click)="changePassword()">
+                  <mat-icon>lock</mat-icon>
+                  Change Password
+                </button>
+              </div>
+              
+              <div class="security-item">
+                <div class="security-info">
+                  <h4>Email Verification</h4>
+                  <p *ngIf="user?.isVerified; else unverifiedEmail">Your email is verified</p>
+                  <ng-template #unverifiedEmail>
+                    <p class="warning-text">Your email is not verified</p>
+                  </ng-template>
+                </div>
+                <button mat-stroked-button *ngIf="!user?.isVerified" (click)="resendVerification()">
+                  <mat-icon>email</mat-icon>
+                  Resend Verification
+                </button>
+              </div>
+              
+              <div class="security-item">
+                <div class="security-info">
+                  <h4>Two-Factor Authentication</h4>
+                  <p>{{ twoFactorEnabled ? 'Enabled' : 'Disabled' }}</p>
+                </div>
+                <button mat-stroked-button (click)="toggleTwoFactor()">
+                  <mat-icon>{{ twoFactorEnabled ? 'security' : 'shield' }}</mat-icon>
+                  {{ twoFactorEnabled ? 'Disable' : 'Enable' }} 2FA
+                </button>
+              </div>
+            </div>
+          </mat-card-content>
+        </mat-card>
+
+        <!-- Preferences -->
+        <mat-card class="section-card">
+          <mat-card-header>
+            <mat-card-title>
+              <mat-icon>settings</mat-icon>
+              Preferences
+            </mat-card-title>
+          </mat-card-header>
+          <mat-card-content>
+            <form [formGroup]="preferencesForm">
+              <div class="preference-item">
+                <mat-slide-toggle formControlName="emailNotifications">
+                  Email Notifications
+                </mat-slide-toggle>
+                <p>Receive email updates about your tickets and events</p>
+              </div>
+              
+              <div class="preference-item">
+                <mat-slide-toggle formControlName="smsNotifications">
+                  SMS Notifications
+                </mat-slide-toggle>
+                <p>Receive text message reminders</p>
+              </div>
+              
+              <div class="preference-item">
+                <mat-slide-toggle formControlName="marketingEmails">
+                  Marketing Emails
+                </mat-slide-toggle>
+                <p>Receive promotional offers and event recommendations</p>
+              </div>
+              
+              <div class="preference-item">
+                <mat-form-field appearance="outline" class="full-width">
+                  <mat-label>Preferred Language</mat-label>
+                  <mat-select formControlName="language">
+                    <mat-option value="en">English</mat-option>
+                    <mat-option value="es">Spanish</mat-option>
+                    <mat-option value="fr">French</mat-option>
+                    <mat-option value="de">German</mat-option>
+                  </mat-select>
+                </mat-form-field>
+              </div>
+              
+              <div class="form-actions">
+                <button mat-raised-button color="primary" (click)="savePreferences()">
+                  Save Preferences
+                </button>
+              </div>
+            </form>
+          </mat-card-content>
+        </mat-card>
+      </div>
+
+      <!-- Right Column -->
+      <div class="right-column">
+        <!-- Quick Stats -->
+        <mat-card class="stats-card">
+          <mat-card-header>
+            <mat-card-title>
+              <mat-icon>analytics</mat-icon>
+              Your Activity
+            </mat-card-title>
+          </mat-card-header>
+          <mat-card-content>
+            <div class="stats-grid">
+              <div class="stat-item">
+                <div class="stat-value">{{ userStats?.totalTickets || 0 }}</div>
+                <div class="stat-label">Total Tickets</div>
+              </div>
+              <div class="stat-item">
+                <div class="stat-value">{{ userStats?.eventsAttended || 0 }}</div>
+                <div class="stat-label">Events Attended</div>
+              </div>
+              <div class="stat-item" *ngIf="user?.role === 'organizer'">
+                <div class="stat-value">{{ userStats?.eventsOrganized || 0 }}</div>
+                <div class="stat-label">Events Organized</div>
+              </div>
+              <div class="stat-item">
+                <div class="stat-value">${{ userStats?.totalSpent || 0 | number:'1.2-2' }}</div>
+                <div class="stat-label">Total Spent</div>
+              </div>
+            </div>
+          </mat-card-content>
+        </mat-card>
+
+        <!-- Recent Activity -->
+        <mat-card class="activity-card">
+          <mat-card-header>
+            <mat-card-title>
+              <mat-icon>history</mat-icon>
+              Recent Activity
+            </mat-card-title>
+          </mat-card-header>
+          <mat-card-content>
+            <div class="activity-list" *ngIf="recentActivity.length > 0; else noActivity">
+              <div class="activity-item" *ngFor="let activity of recentActivity">
+                <div class="activity-icon">
+                  <mat-icon>{{ getActivityIcon(activity.type) }}</mat-icon>
+                </div>
+                <div class="activity-content">
+                  <p class="activity-description">{{ activity.description }}</p>
+                  <span class="activity-date">{{ activity.date | date:'short' }}</span>
+                </div>
+              </div>
+            </div>
+            <ng-template #noActivity>
+              <div class="no-activity">
+                <mat-icon>inbox</mat-icon>
+                <p>No recent activity</p>
+              </div>
+            </ng-template>
+          </mat-card-content>
+        </mat-card>
+
+        <!-- Account Actions -->
+        <mat-card class="actions-card">
+          <mat-card-header>
+            <mat-card-title>
+              <mat-icon>settings</mat-icon>
+              Account Actions
+            </mat-card-title>
+          </mat-card-header>
+          <mat-card-content>
+            <div class="action-buttons">
+              <button mat-stroked-button class="action-button" (click)="downloadData()">
+                <mat-icon>download</mat-icon>
+                Download My Data
+              </button>
+              
+              <button mat-stroked-button class="action-button" (click)="exportTickets()">
+                <mat-icon>receipt</mat-icon>
+                Export Tickets
+              </button>
+              
+              <button mat-stroked-button color="warn" class="action-button" (click)="deactivateAccount()">
+                <mat-icon>person_off</mat-icon>
+                Deactivate Account
+              </button>
+              
+              <button mat-stroked-button color="warn" class="action-button" (click)="deleteAccount()">
+                <mat-icon>delete_forever</mat-icon>
+                Delete Account
+              </button>
+            </div>
+          </mat-card-content>
+        </mat-card>
+      </div>
+    </div>
+  </div>
+</div>
