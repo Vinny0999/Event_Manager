@@ -1,0 +1,31 @@
+:host { display: block; }
+.back { display: inline-flex; align-items: center; gap: 2px; margin-bottom: 14px; font-size: 14px; app-icon { width: 0.9em; height: 0.9em; } }
+
+.editor {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 6fr);
+  gap: clamp(32px, 6vw, 88px);
+  padding-block: 0 clamp(72px, 9vw, 120px);
+  @media (max-width: 900px) { grid-template-columns: minmax(0, 1fr); aside { display: none; } }
+}
+aside { position: sticky; top: calc(var(--nav) + 32px); align-self: start; display: grid; justify-items: center; padding: 40px 24px; border-radius: var(--radius-large); background: var(--wash); }
+aside .pass-shadow { width: 100%; max-width: 340px; }
+
+section { padding-bottom: 48px; h2 { margin-bottom: 6px; } }
+small { display: block; font-size: 13px; line-height: 1.4; }
+.image { display: flex; align-items: center; gap: 16px; > span { flex: 1; min-width: 0; overflow-wrap: anywhere; } .button:has(:focus-visible) { outline: 3px solid rgb(0 113 227 / 0.55); outline-offset: 3px; } }
+
+fieldset { display: grid; gap: 14px; margin: 0; padding: 20px; border: 0; border-radius: var(--radius); background: var(--wash); }
+.three { grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr)); }
+.remove { justify-self: start; font-size: 14px; color: var(--red); }
+section > .more { justify-self: start; gap: 6px; }
+
+.switch { display: flex; align-items: center; justify-content: space-between; gap: 24px; cursor: pointer; }
+.switch input {
+  flex: none; appearance: none; width: 51px; height: 31px; margin: 0; border-radius: 16px; background: #d8d8dd; cursor: pointer; transition: background 0.25s;
+  &::before { content: ''; display: block; width: 27px; height: 27px; margin: 2px; border-radius: 50%; background: #fff; box-shadow: 0 3px 8px rgb(0 0 0 / 0.16); transition: transform 0.35s var(--spring); }
+  &:checked { background: #34c759; }
+  &:checked::before { transform: translateX(20px); }
+  &:focus-visible { border-radius: 16px; }
+}
+.submit { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 20px; }

@@ -1,0 +1,58 @@
+@if (auth.user(); as user) {
+  <header class="masthead"><h1 class="rise">Account. <span>{{ user.email }}</span></h1></header>
+
+  <div class="sections">
+    @if (!user.isVerified) {
+      <p class="notice"><span>Your email isn’t verified yet. <button class="more" type="button" [disabled]="busy() === 'verify'" (click)="resendVerification()">Send the link again</button></span></p>
+    }
+
+    <section>
+      <div>
+        <h2 class="tile-title">Your details</h2>
+        <p class="muted">We use these to fill in your tickets. Member since {{ user.createdAt | date: 'MMMM y' }}.</p>
+      </div>
+      <form class="form" [formGroup]="details" (ngSubmit)="saveDetails()" novalidate>
+        <div class="form-row">
+          <app-field label="First name" [control]="details.controls.firstName"><input formControlName="firstName" placeholder=" " autocomplete="given-name"></app-field>
+          <app-field label="Last name" [control]="details.controls.lastName"><input formControlName="lastName" placeholder=" " autocomplete="family-name"></app-field>
+        </div>
+        <app-field label="Phone (optional)" [control]="details.controls.phone"><input type="tel" formControlName="phone" placeholder=" " autocomplete="tel"></app-field>
+        <button class="button" type="submit" [disabled]="busy() === 'details'">Save details</button>
+      </form>
+    </section>
+
+    <section>
+      <div>
+        <h2 class="tile-title">Password</h2>
+        <p class="muted">Changing it signs you out everywhere except here.</p>
+      </div>
+      <form class="form" #passwordForm="ngForm" [formGroup]="password" (ngSubmit)="changePassword(passwordForm)" novalidate>
+        <input class="visually-hidden" type="email" autocomplete="username" [value]="user.email" tabindex="-1" aria-hidden="true" readonly>
+        <app-field label="Current password" [control]="password.controls.currentPassword"><input type="password" formControlName="currentPassword" placeholder=" " autocomplete="current-password"></app-field>
+        <app-field label="New password" [control]="password.controls.newPassword" hint="At least 8 characters, with an uppercase letter, a lowercase letter and a number.">
+          <input type="password" formControlName="newPassword" placeholder=" " autocomplete="new-password">
+        </app-field>
+        <button class="button" type="submit" [disabled]="busy() === 'password'">Change password</button>
+      </form>
+    </section>
+
+    @if (!auth.isAdmin()) {
+      <section>
+        <div>
+          <h2 class="tile-title">Leaving?</h2>
+          <p class="muted">Deactivating signs you out and stops anyone signing in with this account.</p>
+        </div>
+        <div><button class="button danger" type="button" (click)="leaving().open()">Deactivate account</button></div>
+      </section>
+    }
+  </div>
+}
+
+<app-sheet label="Deactivate account" [locked]="busy() === 'deactivate'">
+  <h2 class="tile-title">Deactivate your account?</h2>
+  <p class="muted question">You won’t be able to open your tickets. Only an administrator can turn the account back on.</p>
+  <div class="actions">
+    <button class="button danger" type="button" [disabled]="busy() === 'deactivate'" (click)="deactivate()">Deactivate account</button>
+    <button class="more" type="button" (click)="leaving().close()">Keep it</button>
+  </div>
+</app-sheet>

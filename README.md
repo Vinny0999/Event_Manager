@@ -1,96 +1,106 @@
-# Event Management System
+# EventManager
 
-A full-stack web application for managing events, built with Angular and Node.js.
+Find events, book tickets and run the door. A full-stack web app built with Angular, Express and MongoDB.
 
-## Features
+- **Going:** browse and filter events, book free and paid tickets, keep them in a wallet with entry codes, add them to a calendar, cancel for a refund.
+- **Organizing:** create events with several ticket types, watch sales, see the guest list, check people in.
+- **Administering:** manage people, events and categories.
 
-- User Authentication and Authorization
-- Event Creation and Management
-- Category Management
-- Ticket Booking System
-- Admin Dashboard
-- Responsive Design
+## Try it in two commands
 
-## Tech Stack
+You need Node.js 20.19+, 22.12+ or 24+. You don't need MongoDB: the demo runs on a temporary database filled with sample events. The first run downloads MongoDB (about 160 MB on disk).
 
-### Frontend
-- Angular 16+
-- Angular Material UI
-- TypeScript
-- SCSS
-
-### Backend
-- Node.js
-- Express.js
-- MongoDB
-- Mongoose ODM
-
-## Prerequisites
-
-- Node.js (v14 or higher)
-- MongoDB (v4 or higher)
-- Angular CLI
-
-## Installation
-
-1. Clone the repository:
 ```bash
-git clone <your-repo-url>
-cd event-management-system
+npm run setup
+npm run demo
 ```
 
-2. Install Backend Dependencies:
+Open http://localhost:4200 and sign in with one of these:
+
+| Role | Email | Password |
+| --- | --- | --- |
+| Attendee | user@eventmanager.com | User123! |
+| Organizer | organizer@eventmanager.com | Organizer123! |
+| Admin | admin@eventmanager.com | Admin123! |
+
+Everything you change in the demo disappears when you stop it.
+
+## Run it with your own database
+
+1. Copy `backend/.env.example` to `backend/.env` and set `MONGODB_URI` and `JWT_SECRET`.
+2. Optional: load the sample data. **This deletes everything already in that database.**
+   ```bash
+   npm --prefix backend run seed
+   ```
+3. Start both apps:
+   ```bash
+   npm run dev
+   ```
+
+### Payments
+
+| Situation | What happens to paid tickets |
+| --- | --- |
+| Stripe keys are set | Card payments through Stripe. Point a webhook for `payment_intent.succeeded`, `payment_intent.payment_failed` and `charge.dispute.created` at `/api/payments/webhook`. |
+| No keys, development | A demo checkout that is clearly labelled and charges nothing. |
+| No keys, production | Paid tickets can't be bought. Free ones still work. |
+
+Unpaid orders hold their seats for 15 minutes, then release them.
+
+### Email
+
+Without mail settings, development prints verification and password reset emails to the API's console. Set the `EMAIL_*` values to send them.
+
+## Tests
+
 ```bash
-cd backend
-npm install
+npm test
 ```
 
-3. Set up Environment Variables:
-- Copy `.env.example` to `.env`
-- Update the variables as needed
+The API tests run against a real, temporary MongoDB. Stripe webhook signatures are checked for real, and calls to Stripe itself are replaced.
 
-4. Seed the Database:
+## Going live
+
 ```bash
-node seed.js
+npm --prefix frontend run build
+NODE_ENV=production npm --prefix backend start
+NG_ALLOWED_HOSTS=your-domain.com API_ORIGIN=http://localhost:3000 npm --prefix frontend run serve:ssr
 ```
 
-5. Install Frontend Dependencies:
-```bash
-cd ../frontend
-npm install
+The web server listens on port 4000 and passes `/api` and `/uploads` on to `API_ORIGIN`, so browsers only ever use one address. Set `FRONTEND_URL` for the API, because links in emails use it. In production the API won't start without a `JWT_SECRET`.
+
+## How it's organized
+
+```
+backend/
+  routes/       What each address accepts, and who may use it
+  services/     The rules: seats, payments, refunds, accounts
+  models/       What is stored
+  middleware/   Sign-in, validation, uploads, rate limits, errors
+  config/       Every setting, read in one place
+frontend/src/app/
+  core/         Data types, API access, session, dates and prices
+  shared/       Pieces used across pages: pass, cards, artwork, motion, form fields
+  layout/       Navigation, footer, messages
+  features/     One folder per page, each loaded on demand
+frontend/src/styles/   Design tokens, buttons and fields, motion
 ```
 
-## Running the Application
+Events without a photo get artwork drawn from their category and title (`shared/artwork.ts`). Dates always show in the event's own time zone. All motion respects the system's reduced motion setting.
 
-1. Start the Backend Server:
-```bash
-cd backend
-npm start
-```
-The server will run on http://localhost:3000
+## API
 
-2. Start the Frontend Development Server:
-```bash
-cd frontend
-ng serve
-```
-The application will be available at http://localhost:4200
+Every answer has the shape `{ success, message?, data?, errors? }`.
 
-## Default Admin Credentials
-
-- Email: admin@eventmanager.com
-- Password: Admin123!
-
-## API Documentation
-
-The API endpoints are organized into the following routes:
-
-- `/api/auth` - Authentication routes
-- `/api/events` - Event management
-- `/api/categories` - Category management
-- `/api/tickets` - Ticket booking
-- `/api/users` - User management
-- `/api/admin` - Admin operations
+| Address | Purpose |
+| --- | --- |
+| `/api/auth` | Register, sign in, refresh, verify email, reset password |
+| `/api/users` | Profile, password, saved events, statistics |
+| `/api/events` | Browse, create and edit events, guest lists |
+| `/api/tickets` | Buy, cancel, check in |
+| `/api/payments` | Stripe and demo payments, refunds, webhook |
+| `/api/categories` | Event categories |
+| `/api/admin` | Overview, people, events, tickets, analytics |
 
 ## Contributing
 
@@ -102,4 +112,4 @@ The API endpoints are organized into the following routes:
 
 ## License
 
-This project is licensed under the MIT License - see the LICENSE file for details.
+MIT

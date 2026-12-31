@@ -1,0 +1,46 @@
+<nav [class.open]="menuOpen()" [class.dark]="tone.dark() && !menuOpen()" aria-label="Main">
+  <div class="bar">
+    <a class="brand" routerLink="/">EventManager</a>
+
+    <ul class="links">
+      @for (link of links(); track link.path) {
+        <li><a [routerLink]="link.path" routerLinkActive="active" ariaCurrentWhenActive="page">{{ link.label }}</a></li>
+      }
+    </ul>
+
+    <div class="tools">
+      <a class="tool" routerLink="/events" [queryParams]="{ focus: 'search' }" aria-label="Search events"><app-icon name="search" /></a>
+      @if (auth.user(); as user) {
+        <button class="tool account" type="button" popovertarget="account-menu" aria-label="Account menu"><app-icon name="user" /></button>
+        <div #accountMenu id="account-menu" class="menu" popover>
+          <p>
+            <strong>{{ user.firstName }} {{ user.lastName }}</strong>
+            <span>{{ user.email }}</span>
+          </p>
+          <a routerLink="/profile">Account</a>
+          <a routerLink="/tickets">Tickets</a>
+          <button type="button" (click)="signOut()">Sign out</button>
+        </div>
+      } @else {
+        <a class="sign-in" routerLink="/auth/login">Sign in</a>
+      }
+      <button class="tool toggle" type="button" (click)="menuOpen.set(!menuOpen())" [attr.aria-expanded]="menuOpen()" aria-controls="menu-sheet" [attr.aria-label]="menuOpen() ? 'Close menu' : 'Open menu'">
+        <app-icon [name]="menuOpen() ? 'close' : 'menu'" />
+      </button>
+    </div>
+  </div>
+
+  <div class="sheet" id="menu-sheet" [inert]="!menuOpen()">
+    <ul>
+      @for (link of links(); track link.path; let i = $index) {
+        <li [style.--i]="i"><a [routerLink]="link.path">{{ link.label }}</a></li>
+      }
+      @if (auth.isSignedIn()) {
+        <li [style.--i]="links().length"><a routerLink="/profile">Account</a></li>
+      } @else {
+        <li [style.--i]="links().length"><a routerLink="/auth/login">Sign in</a></li>
+        <li [style.--i]="links().length + 1"><a routerLink="/auth/register">Create an account</a></li>
+      }
+    </ul>
+  </div>
+</nav>

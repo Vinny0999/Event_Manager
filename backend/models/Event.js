@@ -63,7 +63,17 @@ const eventSchema = new mongoose.Schema({
     },
     timezone: {
       type: String,
-      default: 'UTC'
+      default: 'UTC',
+      validate: {
+        validator: (zone) => {
+          try {
+            return Boolean(new Intl.DateTimeFormat('en', { timeZone: zone }));
+          } catch {
+            return false;
+          }
+        },
+        message: 'Unknown time zone'
+      }
     }
   },
   ticketTypes: [{
@@ -151,12 +161,12 @@ const eventSchema = new mongoose.Schema({
 
 // Virtual for total tickets available
 eventSchema.virtual('totalTickets').get(function() {
-  return this.ticketTypes.reduce((total, type) => total + type.quantity, 0);
+  return (this.ticketTypes || []).reduce((total, type) => total + type.quantity, 0);
 });
 
 // Virtual for total tickets sold
 eventSchema.virtual('totalSold').get(function() {
-  return this.ticketTypes.reduce((total, type) => total + type.sold, 0);
+  return (this.ticketTypes || []).reduce((total, type) => total + type.sold, 0);
 });
 
 // Virtual for tickets remaining
@@ -171,36 +181,36 @@ eventSchema.virtual('isSoldOut').get(function() {
 
 // Virtual for minimum price
 eventSchema.virtual('minPrice').get(function() {
-  if (this.ticketTypes.length === 0) return 0;
+  if (!this.ticketTypes?.length) return 0;
   return Math.min(...this.ticketTypes.map(type => type.price));
 });
 
 // Virtual for maximum price
 eventSchema.virtual('maxPrice').get(function() {
-  if (this.ticketTypes.length === 0) return 0;
+  if (!this.ticketTypes?.length) return 0;
   return Math.max(...this.ticketTypes.map(type => type.price));
 });
 
 // Virtual for event duration in hours
 eventSchema.virtual('duration').get(function() {
-  if (!this.dateTime.start || !this.dateTime.end) return 0;
+  if (!this.dateTime?.start || !this.dateTime?.end) return 0;
   return (this.dateTime.end - this.dateTime.start) / (1000 * 60 * 60);
 });
 
 // Virtual for is upcoming
 eventSchema.virtual('isUpcoming').get(function() {
-  return this.dateTime.start > new Date();
+  return this.dateTime?.start > new Date();
 });
 
 // Virtual for is ongoing
 eventSchema.virtual('isOngoing').get(function() {
   const now = new Date();
-  return this.dateTime.start <= now && this.dateTime.end >= now;
+  return this.dateTime?.start <= now && this.dateTime?.end >= now;
 });
 
 // Virtual for is past
 eventSchema.virtual('isPast').get(function() {
-  return this.dateTime.end < new Date();
+  return this.dateTime?.end < new Date();
 });
 
 // Indexes for better query performance
@@ -211,21 +221,16 @@ eventSchema.index({ status: 1 });
 eventSchema.index({ visibility: 1 });
 eventSchema.index({ 'venue.address.city': 1 });
 eventSchema.index({ tags: 1 });
-eventSchema.index({ title: 'text', description: 'text' });
 
-// Pre-save middleware
-eventSchema.pre('save', function(next) {
-  // Ensure end date is after start date
-  if (this.dateTime.end <= this.dateTime.start) {
-    return next(new Error('End date must be after start date'));
+eventSchema.pre('validate', function () {
+  const { start, end } = this.dateTime;
+  if (start && end && end <= start) {
+    this.invalidate('dateTime.end', 'The event must end after it starts');
   }
-  
-  // Set primary image if none exists
-  if (this.images.length > 0 && !this.images.some(img => img.isPrimary)) {
+
+  if (this.images.length > 0 && !this.images.some((image) => image.isPrimary)) {
     this.images[0].isPrimary = true;
   }
-  
-  next();
 });
 
 module.exports = mongoose.model('Event', eventSchema);

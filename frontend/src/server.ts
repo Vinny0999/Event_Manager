@@ -1,67 +1,54 @@
-import { APP_BASE_HREF } from '@angular/common';
-import { CommonEngine, isMainModule } from '@angular/ssr/node';
-import express from 'express';
-import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import bootstrap from './main.server';
+import { AngularNodeAppEngine, createNodeRequestHandler, isMainModule, writeResponseToNodeResponse } from '@angular/ssr/node';
+import express, { Request, Response } from 'express';
+import { request as httpRequest } from 'node:http';
+import { request as httpsRequest } from 'node:https';
+import { join } from 'node:path';
 
-const serverDistFolder = dirname(fileURLToPath(import.meta.url));
-const browserDistFolder = resolve(serverDistFolder, '../browser');
-const indexHtml = join(serverDistFolder, 'index.server.html');
+const browserFiles = join(import.meta.dirname, '../browser');
+const apiOrigin = process.env['API_ORIGIN'] || 'http://localhost:3000';
 
 const app = express();
-const commonEngine = new CommonEngine();
+const angular = new AngularNodeAppEngine();
 
-/**
- * Example Express Rest API endpoints can be defined here.
- * Uncomment and define endpoints as necessary.
- *
- * Example:
- * ```ts
- * app.get('/api/**', (req, res) => {
- *   // Handle API request
- * });
- * ```
- */
+/** Passes a request on to the API, so the browser only ever talks to one origin. */
+const forwardToApi = (req: Request, res: Response): void => {
+  const target = new URL(req.originalUrl, apiOrigin);
+  if (target.origin !== new URL(apiOrigin).origin) {
+    res.sendStatus(400);
+    return;
+  }
 
-/**
- * Serve static files from /browser
- */
-app.get(
-  '**',
-  express.static(browserDistFolder, {
-    maxAge: '1y',
-    index: 'index.html'
-  }),
-);
+  const forwardedFor = [req.headers['x-forwarded-for'], req.socket.remoteAddress].filter(Boolean).join(', ');
+  const send = target.protocol === 'https:' ? httpsRequest : httpRequest;
+  const upstream = send(
+    target,
+    { method: req.method, headers: { ...req.headers, host: target.host, 'x-forwarded-for': forwardedFor } },
+    (reply) => {
+      res.writeHead(reply.statusCode ?? 502, reply.headers);
+      reply.pipe(res);
+    }
+  );
+  upstream.on('error', () => {
+    if (res.headersSent) res.destroy();
+    else res.status(502).json({ success: false, message: 'The server is unavailable. Please try again shortly.' });
+  });
+  req.pipe(upstream);
+};
 
-/**
- * Handle all other requests by rendering the Angular application.
- */
-app.get('**', (req, res, next) => {
-  const { protocol, originalUrl, baseUrl, headers } = req;
+app.use('/api', forwardToApi);
+app.use('/uploads', forwardToApi);
+app.use(express.static(browserFiles, { maxAge: '1y', index: false, redirect: false }));
 
-  commonEngine
-    .render({
-      bootstrap,
-      documentFilePath: indexHtml,
-      url: `${protocol}://${headers.host}${originalUrl}`,
-      publicPath: browserDistFolder,
-      providers: [{ provide: APP_BASE_HREF, useValue: baseUrl }],
-    })
-    .then((html) => res.send(html))
-    .catch((err) => next(err));
+app.use((req, res, next) => {
+  angular
+    .handle(req)
+    .then((response) => (response ? writeResponseToNodeResponse(response, res) : next()))
+    .catch(next);
 });
 
-/**
- * Start the server if this module is the main entry point.
- * The server listens on the port defined by the `PORT` environment variable, or defaults to 4000.
- */
 if (isMainModule(import.meta.url)) {
   const port = process.env['PORT'] || 4000;
-  app.listen(port, () => {
-    console.log(`Node Express server listening on http://localhost:${port}`);
-  });
+  app.listen(port, () => console.log(`EventManager running on http://localhost:${port}`));
 }
 
-export default app;
+export const reqHandler = createNodeRequestHandler(app);

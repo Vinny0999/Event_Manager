@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { slugify } = require('../lib/text');
 
 const categorySchema = new mongoose.Schema({
   name: {
@@ -70,28 +71,15 @@ categorySchema.virtual('eventsCount', {
   count: true
 });
 
-// Virtual for full path (for nested categories)
-categorySchema.virtual('fullPath').get(function() {
-  // This would need to be populated with parent data
-  return this.name;
-});
-
 // Indexes
-categorySchema.index({ slug: 1 });
 categorySchema.index({ parent: 1 });
 categorySchema.index({ isActive: 1 });
 categorySchema.index({ sortOrder: 1 });
 categorySchema.index({ name: 'text', description: 'text' });
 
-// Pre-save middleware to generate slug
-categorySchema.pre('save', function(next) {
-  if (this.isModified('name') || this.isNew) {
-    this.slug = this.name
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '');
-  }
-  next();
+// Runs before validation, because `slug` is required.
+categorySchema.pre('validate', function () {
+  if (this.isModified('name')) this.slug = slugify(this.name);
 });
 
 // Static method to get category tree
@@ -127,13 +115,18 @@ categorySchema.statics.getCategoryTree = async function() {
 
 // Static method to get popular categories
 categorySchema.statics.getPopularCategories = async function(limit = 10) {
-  return await this.aggregate([
+  return this.aggregate([
     { $match: { isActive: true } },
     {
       $lookup: {
         from: 'events',
         localField: '_id',
         foreignField: 'category',
+        // Only count what a visitor could actually open and attend.
+        pipeline: [
+          { $match: { status: 'published', visibility: 'public', 'dateTime.end': { $gte: new Date() } } },
+          { $project: { _id: 1 } }
+        ],
         as: 'events'
       }
     },
@@ -150,6 +143,7 @@ categorySchema.statics.getPopularCategories = async function(limit = 10) {
         slug: 1,
         icon: 1,
         color: 1,
+        description: 1,
         eventsCount: 1
       }
     }

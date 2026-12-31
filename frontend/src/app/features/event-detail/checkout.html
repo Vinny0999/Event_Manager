@@ -1,0 +1,58 @@
+<app-sheet #sheet label="Check out" [locked]="busy()" (closed)="onClosed()">
+  @if (order(); as order) {
+    @switch (step()) {
+      @case ('details') {
+        <h2 class="tile-title">Who is coming?</h2>
+        <p class="muted order">{{ order.quantity }} × {{ order.type.name }}, {{ event().title }}</p>
+        <form class="form" [formGroup]="form" (ngSubmit)="reserve()" novalidate>
+          <div class="form-row">
+            <app-field label="First name" [control]="form.controls.firstName"><input formControlName="firstName" placeholder=" " autocomplete="given-name"></app-field>
+            <app-field label="Last name" [control]="form.controls.lastName"><input formControlName="lastName" placeholder=" " autocomplete="family-name"></app-field>
+          </div>
+          <app-field label="Email" [control]="form.controls.email"><input type="email" formControlName="email" placeholder=" " autocomplete="email"></app-field>
+          <app-field label="Phone (optional)" [control]="form.controls.phone"><input type="tel" formControlName="phone" placeholder=" " autocomplete="tel"></app-field>
+          @if (error(); as message) { <p class="notice error" role="alert">{{ message }}</p> }
+          <button class="button block" type="submit" [disabled]="busy()">
+            {{ busy() ? 'Holding your seats…' : total() ? 'Continue to payment' : 'Get free ticket' }}
+          </button>
+        </form>
+      }
+      @case ('payment') {
+        <h2 class="tile-title">Payment</h2>
+        <p class="muted order">Your seats are held for {{ minutesHeld() }} minutes.</p>
+        <dl class="bill">
+          <div><dt>{{ order.quantity }} × {{ order.type.name }}</dt><dd>{{ order.type.price | price }} each</dd></div>
+          <div class="sum"><dt>Total</dt><dd>{{ total() | price }}</dd></div>
+        </dl>
+        @if (payments()?.mode === 'stripe') {
+          <div #card class="card"></div>
+        } @else {
+          <p class="notice"><app-icon name="check" /><span><strong>Demo checkout.</strong> Card payments aren’t set up on this server, so no card is needed and nothing is charged.</span></p>
+        }
+        @if (error(); as message) { <p class="notice error" role="alert">{{ message }}</p> }
+        @if (payments()?.mode === 'stripe' && !cardReady()) {
+          <button class="button block" type="button" [disabled]="busy()" (click)="showCardForm()">{{ busy() ? 'Loading payment form…' : 'Try again' }}</button>
+        } @else {
+          <button class="button block" type="button" [disabled]="busy()" (click)="pay()">
+            {{ busy() ? 'Confirming…' : payments()?.mode === 'stripe' ? 'Pay ' + (total() | price) : 'Confirm demo payment' }}
+          </button>
+        }
+      }
+      @case ('done') {
+        @if (ticket(); as ticket) {
+          <div class="done">
+            <h2 class="tile-title">See you there.</h2>
+            <p class="muted">{{ ticket.event.dateTime | eventWhen }}, {{ ticket.event.venue.name }}</p>
+            <app-pass [event]="ticket.event" [typeName]="ticket.ticketType.name" [quantity]="ticket.quantity"
+              [holder]="ticket.attendeeInfo.firstName + ' ' + ticket.attendeeInfo.lastName" [total]="ticket.totalAmount"
+              [code]="ticket.qrCode" [number]="ticket.ticketNumber" />
+            <div class="next">
+              <a class="button" routerLink="/tickets">View your tickets</a>
+              <button class="more" type="button" (click)="addToCalendar()">Add to calendar</button>
+            </div>
+          </div>
+        }
+      }
+    }
+  }
+</app-sheet>

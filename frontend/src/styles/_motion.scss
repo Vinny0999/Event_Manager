@@ -1,0 +1,35 @@
+@keyframes rise { from { opacity: 0; transform: translateY(24px); } }
+@keyframes shimmer { to { background-position: -200% 0; } }
+
+/* Entrances on load run in CSS alone, so nothing waits for JavaScript to become visible. */
+.rise { animation: rise 1s var(--ease) both; animation-delay: calc(var(--i, 0) * 90ms); }
+
+.reveal {
+  opacity: 0;
+  transform: translateY(44px);
+  transition: opacity 0.9s var(--ease), transform 0.9s var(--ease);
+  transition-delay: calc(var(--step, 0) * 80ms);
+}
+.reveal.revealed { opacity: 1; transform: none; }
+
+.skeleton {
+  border-radius: var(--radius);
+  background: linear-gradient(100deg, #ececf0 40%, #f8f8fa 50%, #ececf0 60%) 0 0 / 200% 100%;
+  animation: shimmer 1.6s linear infinite;
+}
+
+/* Moving between pages: a quick cross-fade, while the opened event's picture grows into place. */
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.28s; }
+::view-transition-group(event-art) { animation-duration: 0.55s; animation-timing-function: cubic-bezier(0.3, 0, 0.1, 1); }
+::view-transition-old(event-art), ::view-transition-new(event-art) { height: 100%; object-fit: cover; overflow: clip; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+  }
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}

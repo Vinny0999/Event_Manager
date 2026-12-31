@@ -1,129 +1,38 @@
 import { Routes } from '@angular/router';
-import { Component } from '@angular/core';
-import { MatButtonModule } from '@angular/material/button';
-import { RouterModule } from '@angular/router';
-import { AuthGuard } from './guards/auth.guard';
-import { LayoutComponent } from './components/layout/layout.component';
-import { LoginComponent } from './components/auth/login/login.component';
-import { RegisterComponent } from './components/auth/register/register.component';
-import { DashboardComponent } from './components/dashboard/dashboard.component';
-import { EventsListComponent } from './components/events/events-list/events-list.component';
-import { EventDetailsComponent } from './components/events/event-details/event-details.component';
-
-// Placeholder components for routes that will be implemented later
-@Component({
-  selector: 'app-unauthorized',
-  standalone: true,
-  imports: [MatButtonModule, RouterModule],
-  template: `
-    <div class="error-container">
-      <h1>403 - Unauthorized</h1>
-      <p>You don't have permission to access this page.</p>
-      <button mat-raised-button color="primary" routerLink="/dashboard">
-        Go to Dashboard
-      </button>
-    </div>
-  `,
-  styles: [`
-    .error-container {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      min-height: 400px;
-      text-align: center;
-      padding: 2rem;
-    }
-    
-    h1 {
-      color: #f44336;
-      margin-bottom: 1rem;
-    }
-    
-    p {
-      color: #666;
-      margin-bottom: 2rem;
-    }
-  `]
-})
-export class UnauthorizedComponent {}
-
-@Component({
-  selector: 'app-not-found',
-  standalone: true,
-  imports: [MatButtonModule, RouterModule],
-  template: `
-    <div class="error-container">
-      <h1>404 - Page Not Found</h1>
-      <p>The page you're looking for doesn't exist.</p>
-      <button mat-raised-button color="primary" routerLink="/events">
-        Browse Events
-      </button>
-    </div>
-  `,
-  styles: [`
-    .error-container {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      min-height: 400px;
-      text-align: center;
-      padding: 2rem;
-    }
-    
-    h1 {
-      color: #f44336;
-      margin-bottom: 1rem;
-    }
-    
-    p {
-      color: #666;
-      margin-bottom: 2rem;
-    }
-  `]
-})
-export class NotFoundComponent {}
+import { signedIn, signedOut } from './core/auth';
 
 export const routes: Routes = [
+  { path: '', pathMatch: 'full', loadComponent: () => import('./features/home/home').then((m) => m.Home) },
+  { path: 'events', title: 'Events', loadComponent: () => import('./features/events/events').then((m) => m.Events) },
+  { path: 'events/:id', loadComponent: () => import('./features/event-detail/event-detail').then((m) => m.EventDetail) },
+
   {
-    path: '',
-    component: LayoutComponent,
+    path: 'auth',
     children: [
-      {
-        path: '',
-        redirectTo: '/events',
-        pathMatch: 'full'
-      },
-      {
-        path: 'auth/login',
-        component: LoginComponent
-      },
-      {
-        path: 'auth/register',
-        component: RegisterComponent
-      },
-      {
-        path: 'dashboard',
-        component: DashboardComponent,
-        canActivate: [AuthGuard]
-      },
-      {
-        path: 'events',
-        component: EventsListComponent
-      },
-      {
-        path: 'events/:id',
-        component: EventDetailsComponent
-      },
-      {
-        path: 'unauthorized',
-        component: UnauthorizedComponent
-      },
-      {
-        path: '**',
-        component: NotFoundComponent
-      }
+      { path: 'login', title: 'Sign in', canActivate: [signedOut], loadComponent: () => import('./features/auth/login').then((m) => m.Login) },
+      { path: 'register', title: 'Create an account', canActivate: [signedOut], loadComponent: () => import('./features/auth/register').then((m) => m.Register) },
+      { path: 'forgot-password', title: 'Reset your password', loadComponent: () => import('./features/auth/forgot-password').then((m) => m.ForgotPassword) },
+      { path: 'reset-password', title: 'Choose a new password', loadComponent: () => import('./features/auth/reset-password').then((m) => m.ResetPassword) },
+      { path: 'verify', title: 'Verify your email', loadComponent: () => import('./features/auth/verify-email').then((m) => m.VerifyEmail) }
     ]
-  }
+  },
+
+  { path: 'dashboard', title: 'For you', canActivate: [signedIn()], loadComponent: () => import('./features/dashboard/dashboard').then((m) => m.Dashboard) },
+  { path: 'tickets', title: 'Tickets', canActivate: [signedIn()], loadComponent: () => import('./features/tickets/tickets').then((m) => m.Tickets) },
+  { path: 'profile', title: 'Account', canActivate: [signedIn()], loadComponent: () => import('./features/profile/profile').then((m) => m.Profile) },
+
+  {
+    path: 'organizer',
+    canActivate: [signedIn('organizer', 'admin')],
+    children: [
+      { path: '', title: 'Your events', loadComponent: () => import('./features/organizer/organizer-events').then((m) => m.OrganizerEvents) },
+      { path: 'events/new', title: 'New event', loadComponent: () => import('./features/organizer/event-editor').then((m) => m.EventEditor) },
+      { path: 'events/:id', title: 'Manage event', loadComponent: () => import('./features/organizer/manage-event').then((m) => m.ManageEvent) },
+      { path: 'events/:id/edit', title: 'Edit event', loadComponent: () => import('./features/organizer/event-editor').then((m) => m.EventEditor) }
+    ]
+  },
+  { path: 'admin', title: 'Admin', canActivate: [signedIn('admin')], loadComponent: () => import('./features/admin/admin').then((m) => m.Admin) },
+
+  { path: 'unauthorized', title: 'No access', data: { kind: 'forbidden' }, loadComponent: () => import('./features/errors/message-page').then((m) => m.MessagePage) },
+  { path: '**', title: 'Page not found', data: { kind: 'missing' }, loadComponent: () => import('./features/errors/message-page').then((m) => m.MessagePage) }
 ];

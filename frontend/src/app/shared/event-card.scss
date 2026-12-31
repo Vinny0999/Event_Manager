@@ -1,0 +1,32 @@
+:host { position: relative; display: block; height: 100%; }
+
+a {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: #fff;
+  color: var(--ink);
+  border-radius: var(--radius);
+  overflow: hidden;
+  box-shadow: 2px 4px 12px rgb(0 0 0 / 0.06);
+  transition: transform 0.45s var(--ease), box-shadow 0.45s var(--ease);
+
+  &:hover { text-decoration: none; }
+}
+
+.picture { overflow: hidden; aspect-ratio: 4 / 3.6; }
+app-event-art { height: 100%; transition: transform 0.9s var(--ease); }
+
+@media (hover: hover) {
+  a:hover { transform: scale(1.012); box-shadow: 2px 6px 24px rgb(0 0 0 / 0.12); }
+  a:hover app-event-art { transform: scale(1.05); }
+}
+
+.text { display: flex; flex-direction: column; flex: 1; gap: 4px; padding: 20px 22px 22px; }
+.when { font-size: 12px; font-weight: 600; color: var(--ink-2); }
+h3 { font-size: 21px; line-height: 1.19; letter-spacing: 0.004em; text-wrap: balance; }
+.where { font-size: 14px; line-height: 1.35; color: var(--ink-2); }
+.price { margin-top: auto; padding-top: 14px; font-size: 14px; }
+.scarce { color: var(--orange); }
+
+app-save-button { position: absolute; top: 14px; right: 14px; }

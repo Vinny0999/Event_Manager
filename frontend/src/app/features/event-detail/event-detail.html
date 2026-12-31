@@ -1,0 +1,126 @@
+@if (event(); as event) {
+  <div class="local-nav">
+    <div>
+      <strong>{{ event.title }}</strong>
+      @if (onSale() && !event.isSoldOut) {
+        <span class="from small muted">{{ event.minPrice === event.maxPrice ? '' : 'From ' }}{{ event.minPrice | price }}</span>
+        <button class="button small" type="button" (click)="scrollToTickets()">Get tickets</button>
+      }
+    </div>
+  </div>
+
+  <header class="intro">
+    <p class="category rise">{{ event.category.name }}</p>
+    <h1 class="page-title rise" style="--i: 1">{{ event.title }}</h1>
+    @if (event.shortDescription) { <p class="lead rise" style="--i: 2">{{ event.shortDescription }}</p> }
+    <p class="when rise" style="--i: 3">{{ event.dateTime | eventWhen }} · {{ event.venue.address.city }}</p>
+    <div class="tools rise" style="--i: 4">
+      <app-save-button [eventId]="event._id" [name]="event.title" />
+      <button class="round" type="button" (click)="share()" aria-label="Share"><app-icon name="share" /></button>
+    </div>
+  </header>
+
+  <div class="panorama" appScrollProgress="enter">
+    <app-event-art [event]="event" wide style="view-transition-name: event-art" />
+  </div>
+
+  @if (notice(); as text) {
+    <div class="wrap banner"><p class="notice">{{ text }}</p></div>
+  }
+
+  <section class="about wrap">
+    <div class="words">
+      @if (full()) {
+        @for (paragraph of paragraphs(); track $index) { <p [appReveal]="$index">{{ paragraph }}</p> }
+      } @else if (details.status() === 'error') {
+        <p class="notice error">The full description didn’t load. <button class="more" type="button" (click)="details.reload()">Try again</button></p>
+      } @else {
+        <div class="skeleton line"></div><div class="skeleton line short"></div>
+      }
+    </div>
+    <dl class="facts">
+      <div appReveal>
+        <dt><app-icon name="calendar" />When</dt>
+        <dd>{{ event.dateTime | eventWhen: 'date' }}<br>{{ event.dateTime | eventWhen: 'hours' }}<small>{{ event.dateTime | eventWhen: 'zone' }}</small></dd>
+      </div>
+      <div appReveal="1">
+        <dt><app-icon name="pin" />Where</dt>
+        <dd>{{ event.venue.name }}<br>{{ event.venue.address.street ? event.venue.address.street + ', ' : '' }}{{ event.venue.address.city }}
+          <small><a [href]="mapLink()" target="_blank" rel="noopener">Open in Maps</a></small></dd>
+      </div>
+      <div appReveal="2">
+        <dt><app-icon name="user" />Organizer</dt>
+        <dd>{{ event.organizer.firstName }} {{ event.organizer.lastName }}
+          <small>
+            @if (event.organizer.email) { <a [href]="'mailto:' + event.organizer.email + '?subject=' + event.title">Contact</a> · }
+            <a routerLink="/events" [queryParams]="{ organizer: event.organizer._id }">More events</a>
+          </small>
+        </dd>
+      </div>
+      <div appReveal="3">
+        <dt><app-icon name="tag" />Refunds</dt>
+        <dd>{{ event.features?.allowRefunds ? (event.features?.refundPolicy || 'Refunds are available before the event starts.') : 'This organizer does not offer refunds.' }}</dd>
+      </div>
+      @if (event.features?.ageRestriction?.minAge; as age) {
+        <div appReveal><dt><app-icon name="check" />Age</dt><dd>{{ age }} and over</dd></div>
+      }
+      @if (event.features?.parking?.available) {
+        <div appReveal="1"><dt><app-icon name="pin" />Parking</dt><dd>{{ event.features?.parking?.instructions || 'Parking is available on site.' }}</dd></div>
+      }
+    </dl>
+  </section>
+
+  @if (onSale()) {
+    <section class="tickets" id="tickets">
+      <div class="preview">
+        <app-pass [event]="event" [typeName]="selected()?.name" [quantity]="quantity() || undefined" [holder]="holder()" [total]="selected() ? total() : undefined" />
+      </div>
+
+      <form class="picker" (submit)="$event.preventDefault(); buy()">
+        <h2 class="section-title">Tickets. <span class="muted">Choose yours.</span></h2>
+
+        <fieldset>
+          <legend class="visually-hidden">Ticket type</legend>
+          @for (type of event.ticketTypes; track type._id) {
+            <label class="option" [class.selected]="type._id === selected()?._id" [class.unavailable]="!left(type)">
+              <input type="radio" name="type" [checked]="type._id === selected()?._id" [disabled]="!left(type)" (change)="selected.set(type)">
+              <span class="name"><strong>{{ type.name }}</strong><small>{{ type.description }}</small></span>
+              <span class="cost">
+                {{ left(type) ? (type.price | price) : 'Sold out' }}
+                @if (showsLeft(type)) { <small>{{ left(type) }} left</small> }
+              </span>
+            </label>
+          }
+        </fieldset>
+
+        @if (selected(); as type) {
+          <div class="quantity">
+            <span id="quantity-label"><strong>How many?</strong><small class="muted">Up to {{ type.maxPerUser }} per person</small></span>
+            <div class="stepper" role="group" aria-labelledby="quantity-label">
+              <button class="round" type="button" (click)="quantity.set(quantity() - 1)" [disabled]="quantity() <= 1" aria-label="Fewer"><app-icon name="minus" /></button>
+              <output aria-live="polite">{{ quantity() }}</output>
+              <button class="round" type="button" (click)="quantity.set(quantity() + 1)" [disabled]="quantity() >= limit()" aria-label="More"><app-icon name="plus" /></button>
+            </div>
+          </div>
+          <div class="summary">
+            <span class="tile-title">{{ total() | price }}</span>
+            <button class="button" type="submit">{{ auth.isSignedIn() ? 'Check out' : 'Sign in to check out' }}</button>
+          </div>
+        } @else {
+          <p class="notice">Every ticket is sold. Save this event to find it again if seats are returned.</p>
+        }
+      </form>
+    </section>
+
+    <!-- Always present: buying the last seats leaves nothing selected while the sheet is still open. -->
+    <app-checkout [event]="event" [type]="selected()" [quantity]="quantity()" (changed)="details.reload()" />
+  }
+} @else if (missing()) {
+  <app-empty title="This event isn’t here" text="It may have been removed, or the link may be incomplete.">
+    <a class="button small" routerLink="/events">Browse events</a>
+  </app-empty>
+} @else if (details.status() === 'error') {
+  <app-empty title="This event didn’t load" text="Check your connection, then try again." retryable (retry)="details.reload()" />
+} @else {
+  <div class="intro" aria-hidden="true"><div class="skeleton heading"></div></div>
+}

@@ -1,0 +1,70 @@
+<header class="masthead"><h1 class="rise">Tickets. <span>Ready when you are.</span></h1></header>
+
+@if (tickets.status() === 'error') {
+  <app-empty title="Your tickets didn’t load" text="Check your connection, then try again." retryable (retry)="tickets.reload()" />
+} @else if (!tickets.hasValue()) {
+  <div class="wallet wrap"><div class="skeleton pass"></div></div>
+} @else {
+  @if (open(); as active) {
+    <div class="wallet wrap">
+      <ul class="stack" [style.height.px]="stackHeight()">
+        @for (ticket of current(); track ticket._id; let i = $index) {
+          <li #slot [style.transform]="'translateY(' + offsets()[i] + 'px)'" [style.z-index]="ticket === active ? 1 : i + 2" [style.--i]="i">
+            <app-pass [event]="ticket.event" [heading]="ticket === active ? 'EventManager' : ticket.event.title" [typeName]="ticket.ticketType.name" [quantity]="ticket.quantity"
+              [holder]="ticket.attendeeInfo.firstName + ' ' + ticket.attendeeInfo.lastName" [total]="ticket.totalAmount"
+              [code]="ticket.qrCode" [number]="ticket.ticketNumber" [inert]="ticket !== active" />
+            @if (ticket !== active) {
+              <button type="button" (click)="openId.set(ticket._id)" [attr.aria-label]="'Show ticket for ' + ticket.event.title"></button>
+            }
+          </li>
+        }
+      </ul>
+
+      <aside>
+        <h2 class="section-title">{{ active.event.title }}</h2>
+        <p class="lead">{{ active.event.dateTime | eventWhen: 'date' }}<br>{{ active.event.dateTime | eventWhen: 'hours' }}, {{ active.event.dateTime | eventWhen: 'zone' }}</p>
+        <p class="muted">{{ active.event.venue.name }}, {{ active.event.venue.address.city }}</p>
+        @if (active.event.status === 'cancelled') { <p class="notice error">The organizer cancelled this event. Cancel your ticket to get your money back.</p> }
+        <div class="actions">
+          <button class="button" type="button" (click)="calendar(active)">Add to calendar</button>
+          <a class="more" [routerLink]="['/events', active.event._id]">Event details <app-icon name="right" /></a>
+        </div>
+        @if (cancelLabel(active); as label) {
+          <button class="more cancel" type="button" (click)="askToCancel()">{{ label }}</button>
+        } @else {
+          <p class="small muted cancel">The organizer does not offer refunds for this event.</p>
+        }
+      </aside>
+    </div>
+
+    <app-sheet label="Cancel ticket" [locked]="cancelling()">
+      <h2 class="tile-title">Cancel this ticket?</h2>
+      <p class="muted question">
+        {{ active.quantity === 1 ? 'Your seat goes' : 'All ' + active.quantity + ' seats go' }} back on sale.
+        {{ active.totalAmount ? (active.totalAmount | price) + ' is refunded to how you paid.' : '' }}
+      </p>
+      <div class="actions">
+        <button class="button danger" type="button" [disabled]="cancelling()" (click)="cancel(active)">{{ cancelling() ? 'Cancelling…' : cancelLabel(active) }}</button>
+        <button class="more" type="button" [disabled]="cancelling()" (click)="keep()">Keep it</button>
+      </div>
+    </app-sheet>
+  } @else {
+    <app-empty title="No tickets yet" text="When you book something, it appears here with its entry code.">
+      <a class="button small" routerLink="/events">Browse events</a>
+    </app-empty>
+  }
+
+  @if (past().length) {
+    <section class="past">
+      <h2 class="tile-title">Earlier</h2>
+      <ul class="rows">
+        @for (ticket of past(); track ticket._id) {
+          <li>
+            <span><strong>{{ ticket.event.title }}</strong><br><span class="small muted">{{ ticket.event.dateTime | eventWhen: 'day' }} · {{ ticket.quantity }} × {{ ticket.ticketType.name }} · {{ ticket.totalAmount | price }}</span></span>
+            <span class="status" [class.good]="ticket.status === 'used'" [class.warn]="ticket.status === 'pending'">{{ statusLabel(ticket) }}</span>
+          </li>
+        }
+      </ul>
+    </section>
+  }
+}

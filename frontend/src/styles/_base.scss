@@ -1,0 +1,83 @@
+:root {
+  --ink: #1d1d1f;
+  --ink-2: #6e6e73;
+  --line: #d2d2d7;
+  --wash: #f5f5f7;
+  --blue: #0071e3;
+  --blue-hover: #0077ed;
+  --link: #0066cc;
+  --orange: #b64400;
+  --red: #d70015;
+  --green: #007d48;
+
+  --radius: 18px;
+  --radius-large: 28px;
+  --gutter: max(22px, 4.4vw, calc((100vw - 1260px) / 2));
+  --nav: 48px;
+
+  --ease: cubic-bezier(0.28, 0.11, 0.32, 1);
+  --spring: linear(0, 0.006, 0.025 2.8%, 0.101 6.1%, 0.539 18.9%, 0.721 25.3%, 0.849 31.5%, 0.937 38.1%, 0.991 45.7%, 1.006 50.1%, 1.015 55%, 1.017 63.9%, 1.001 85.9%, 1);
+
+  color-scheme: light;
+  interpolate-size: allow-keywords;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html { scroll-padding-top: calc(var(--nav) + 24px); -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  background: #fff;
+  color: var(--ink);
+  font: 400 17px/1.47 -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'Inter', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+  letter-spacing: -0.022em;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
+}
+
+h1, h2, h3, h4, p { margin: 0; }
+h1, h2, h3, h4 { font-weight: 600; text-wrap: balance; }
+p { text-wrap: pretty; }
+ul { margin: 0; padding: 0; list-style: none; }
+
+a { color: var(--link); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+button, input, select, textarea { font: inherit; letter-spacing: inherit; color: inherit; }
+
+:focus-visible { outline: 3px solid rgb(0 113 227 / 0.55); outline-offset: 3px; border-radius: 6px; }
+
+.hero-title { font-size: clamp(48px, 9.4vw, 120px); line-height: 1; letter-spacing: -0.04em; }
+.page-title { font-size: clamp(40px, 6vw, 80px); line-height: 1.05; letter-spacing: -0.028em; }
+.section-title { font-size: clamp(32px, 4.6vw, 56px); line-height: 1.07; letter-spacing: -0.018em; }
+.tile-title { font-size: clamp(24px, 2.4vw, 32px); line-height: 1.125; letter-spacing: 0.004em; }
+.lead { font-size: clamp(19px, 2vw, 24px); line-height: 1.36; letter-spacing: 0.002em; color: var(--ink-2); }
+.small { font-size: 14px; line-height: 1.43; letter-spacing: -0.016em; }
+.muted { color: var(--ink-2); }
+
+.wrap { padding-inline: var(--gutter); }
+.narrow { max-width: 480px; margin-inline: auto; }
+
+/* The large opening line of an index page: the name, then what it is for. */
+.masthead {
+  padding: clamp(48px, 7vw, 88px) var(--gutter) clamp(28px, 4vw, 48px);
+
+  h1 { font-size: clamp(32px, 4.6vw, 56px); line-height: 1.1; letter-spacing: -0.018em; max-width: 20em; }
+  h1 span { color: var(--ink-2); }
+}
+
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
+  gap: 20px;
+}
+
+.tile { background: #fff; border-radius: var(--radius); padding: clamp(22px, 2.6vw, 32px); }
+
+/* Goes around a pass. On the pass itself, the mask that cuts its notch would cut off the shadow too. */
+.pass-shadow { filter: drop-shadow(0 14px 34px rgb(0 0 0 / 0.17)); }
+
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}

@@ -1,0 +1,83 @@
+<header class="masthead">
+  <h1 class="rise">
+    @if (organizerName(); as name) { {{ name }}. <span>Everything they have coming up.</span> }
+    @else { Events. <span>Find your next good evening.</span> }
+  </h1>
+</header>
+
+<nav class="chapters" aria-label="Categories">
+  <a routerLink="/events" [queryParams]="{ category: null, page: null }" queryParamsHandling="merge" [class.active]="!category()" [attr.aria-current]="!category() || null">
+    <app-icon name="all" />All
+  </a>
+  @for (item of categories(); track item._id) {
+    <a routerLink="/events" [queryParams]="{ category: item._id, page: null }" queryParamsHandling="merge"
+      [class.active]="category() === item._id" [attr.aria-current]="category() === item._id || null">
+      <app-icon [name]="item.icon" />{{ item.name }}
+    </a>
+  }
+</nav>
+
+<div class="results">
+  <form class="filters" role="search" (submit)="$event.preventDefault()">
+    <label class="search">
+      <app-icon name="search" />
+      <span class="visually-hidden">Search events</span>
+      <input #searchField type="search" [value]="search() ?? ''" (input)="type(searchField.value)" placeholder="Search by name, place or topic" autocomplete="off">
+    </label>
+    <select class="compact-select" aria-label="City" #citySelect (change)="apply({ city: citySelect.value || null })">
+      <option value="">Any city</option>
+      @for (item of cities(); track item) { <option [value]="item" [selected]="item === city()">{{ item }}</option> }
+    </select>
+    <select class="compact-select" aria-label="Date" #whenSelect (change)="apply({ when: whenSelect.value || null })">
+      <option value="">Any date</option>
+      <option value="week" [selected]="when() === 'week'">Next 7 days</option>
+      <option value="month" [selected]="when() === 'month'">Next 30 days</option>
+    </select>
+    <select class="compact-select" aria-label="Price" #priceSelect (change)="apply({ price: priceSelect.value || null })">
+      <option value="">Any price</option>
+      <option value="free" [selected]="price() === 'free'">Free</option>
+      <option value="50" [selected]="price() === '50'">$50 or less</option>
+      <option value="100" [selected]="price() === '100'">$100 or less</option>
+    </select>
+    <select class="compact-select" aria-label="Sort by" #sortSelect (change)="apply({ sort: sortSelect.value || null })">
+      <option value="">Soonest first</option>
+      <option value="popularity" [selected]="sort() === 'popularity'">Most viewed</option>
+      <option value="price" [selected]="sort() === 'price'">Lowest price</option>
+      <option value="title" [selected]="sort() === 'title'">Name</option>
+    </select>
+  </form>
+
+  <p class="count small muted" aria-live="polite">
+    @if (shown(); as list) {
+      {{ list.pagination.total }} {{ list.pagination.total === 1 ? 'event' : 'events' }}
+      @if (filtered()) { <button class="more" type="button" (click)="clear()">Clear filters</button> }
+    }
+  </p>
+
+  @if (results.status() === 'error') {
+    <app-empty title="Events didn’t load" text="Check your connection, then try again." retryable (retry)="results.reload()" />
+  } @else if (shown(); as list) {
+    @if (list.events.length) {
+      <div class="card-grid" [class.refreshing]="results.isLoading()">
+        @for (event of list.events; track event._id; let i = $index) {
+          <app-event-card [event]="event" [appReveal]="i % 4" />
+        }
+      </div>
+      @if (list.pagination.totalPages > 1) {
+        <nav class="pager" aria-label="Pages">
+          <button class="round" type="button" [disabled]="!list.pagination.hasPrev" (click)="goToPage(list.pagination.page - 1)" aria-label="Previous page"><app-icon name="left" /></button>
+          <span class="small">{{ list.pagination.page }} of {{ list.pagination.totalPages }}</span>
+          <button class="round" type="button" [disabled]="!list.pagination.hasNext" (click)="goToPage(list.pagination.page + 1)" aria-label="Next page"><app-icon name="right" /></button>
+        </nav>
+      }
+    } @else {
+      <app-empty title="Nothing matches yet" text="Try fewer filters, another city or a shorter search.">
+        <button class="button small" type="button" (click)="clear()">Clear filters</button>
+      </app-empty>
+    }
+  } @else {
+    <div class="card-grid" aria-hidden="true">
+      @for (item of placeholders; track $index) { <div class="skeleton"></div> }
+    </div>
+  }
+</div>

@@ -1,0 +1,104 @@
+<header class="masthead">
+  <a class="back" [routerLink]="id() ? ['/organizer/events', id()] : '/organizer'"><app-icon name="left" />{{ id() ? 'Back to event' : 'Your events' }}</a>
+  <h1>{{ id() ? 'Edit event.' : 'New event.' }} <span>{{ id() ? 'Changes show up right away.' : 'Watch the ticket take shape.' }}</span></h1>
+</header>
+
+@if (existing.status() === 'error') {
+  <app-empty title="This event didn’t load" text="Check your connection, then try again." retryable (retry)="existing.reload()" />
+} @else {
+  <div class="editor wrap">
+    <aside><div class="pass-shadow"><app-pass [event]="preview()" [typeName]="ticketTypes.at(0).controls.name.value || 'Ticket'" [quantity]="1" /></div></aside>
+
+    <form [formGroup]="form" (ngSubmit)="save(isPublished() ? 'published' : 'draft')" novalidate>
+      <section class="form">
+        <h2 class="tile-title">The event</h2>
+        <app-field label="Title" [control]="form.controls.title"><input formControlName="title" placeholder=" " maxlength="100"></app-field>
+        <app-field label="Summary (optional)" [control]="form.controls.shortDescription" hint="One sentence, shown under the title."><input formControlName="shortDescription" placeholder=" " maxlength="200"></app-field>
+        <app-field label="Description" [control]="form.controls.description"><textarea formControlName="description" placeholder=" " maxlength="2000"></textarea></app-field>
+        <app-field label="Category" [control]="form.controls.category">
+          <select formControlName="category">
+            <option value="" disabled>Choose one</option>
+            @for (item of categories(); track item._id) { <option [value]="item._id">{{ item.name }}</option> }
+          </select>
+          <app-icon name="down" />
+        </app-field>
+        <div class="image">
+          <span><strong>Image</strong><small class="muted">{{ image()?.file?.name ?? 'Optional. Without one, we draw artwork for you.' }}</small></span>
+          @if (image()) { <button class="more" type="button" (click)="removeImage()">Remove</button> }
+          <label class="button quiet small">Choose image<input #file class="visually-hidden" type="file" accept="image/jpeg,image/png,image/webp,image/gif" (change)="chooseImage(file)"></label>
+        </div>
+      </section>
+
+      <section class="form" formGroupName="dateTime">
+        <h2 class="tile-title">When</h2>
+        <div class="form-row">
+          <app-field label="Start" [control]="dates.controls.start"><input type="datetime-local" formControlName="start"></app-field>
+          <app-field label="End" [control]="dates.controls.end"><input type="datetime-local" formControlName="end"></app-field>
+        </div>
+        @if (dates.hasError('endBeforeStart') && dates.controls.end.touched) { <p class="notice error" role="alert">The event must end after it starts.</p> }
+        <app-field label="Time zone" [control]="dates.controls.timezone" hint="Where the event happens. Guests always see this local time.">
+          <select formControlName="timezone">@for (zone of zones; track zone.id) { <option [value]="zone.id">{{ zone.name }}</option> }</select>
+          <app-icon name="down" />
+        </app-field>
+      </section>
+
+      <section class="form" formGroupName="venue">
+        <h2 class="tile-title">Where</h2>
+        <app-field label="Venue" [control]="form.controls.venue.controls.name"><input formControlName="name" placeholder=" "></app-field>
+        <ng-container formGroupName="address">
+          <app-field label="Street (optional)" [control]="form.controls.venue.controls.address.controls.street"><input formControlName="street" placeholder=" "></app-field>
+          <div class="form-row">
+            <app-field label="City" [control]="form.controls.venue.controls.address.controls.city"><input formControlName="city" placeholder=" "></app-field>
+            <app-field label="Country" [control]="form.controls.venue.controls.address.controls.country"><input formControlName="country" placeholder=" "></app-field>
+          </div>
+        </ng-container>
+      </section>
+
+      <section class="form" formArrayName="ticketTypes">
+        <h2 class="tile-title">Tickets</h2>
+        @for (type of ticketTypes.controls; track type; let i = $index) {
+          <fieldset [formGroupName]="i">
+            <legend class="visually-hidden">Ticket type {{ i + 1 }}</legend>
+            <app-field label="Name" [control]="type.controls.name"><input formControlName="name" placeholder=" "></app-field>
+            <app-field label="What’s included (optional)" [control]="type.controls.description"><input formControlName="description" placeholder=" "></app-field>
+            <div class="form-row three">
+              <app-field label="Price in USD" [control]="type.controls.price" hint="0 makes it free."><input type="number" min="0" step="0.01" inputmode="decimal" formControlName="price" placeholder=" "></app-field>
+              <app-field label="How many" [control]="type.controls.quantity" [hint]="type.controls.sold.value ? type.controls.sold.value + ' sold' : undefined"><input type="number" min="1" inputmode="numeric" formControlName="quantity" placeholder=" "></app-field>
+              <app-field label="Limit per person" [control]="type.controls.maxPerUser"><input type="number" min="1" inputmode="numeric" formControlName="maxPerUser" placeholder=" "></app-field>
+            </div>
+            @if (ticketTypes.length > 1 && !type.controls.sold.value) { <button class="more remove" type="button" (click)="ticketTypes.removeAt(i)">Remove this ticket</button> }
+          </fieldset>
+        }
+        <button class="more" type="button" (click)="addTicketType()"><app-icon name="plus" />Add another ticket type</button>
+      </section>
+
+      <section class="form">
+        <h2 class="tile-title">Options</h2>
+        <ng-container formGroupName="features">
+          <label class="switch"><span><strong>Offer refunds</strong><small class="muted">Guests can cancel paid tickets themselves before the event starts.</small></span><input type="checkbox" role="switch" formControlName="allowRefunds"></label>
+          @if (form.controls.features.controls.allowRefunds.value) {
+            <app-field label="Refund policy (optional)" [control]="form.controls.features.controls.refundPolicy"><input formControlName="refundPolicy" placeholder=" "></app-field>
+          }
+        </ng-container>
+        <app-field label="Who can find it" [control]="form.controls.visibility">
+          <select formControlName="visibility">
+            <option value="public">Everyone</option>
+            <option value="unlisted">Anyone with the link</option>
+            <option value="private">Only me</option>
+          </select>
+          <app-icon name="down" />
+        </app-field>
+      </section>
+
+      @if (error(); as message) { <p class="notice error" role="alert">{{ message }}</p> }
+      <div class="submit">
+        @if (isPublished()) {
+          <button class="button" type="submit" [disabled]="busy()">{{ busy() ? 'Saving…' : 'Save changes' }}</button>
+        } @else {
+          <button class="button" type="button" [disabled]="busy()" (click)="save('published')">{{ busy() ? 'Saving…' : 'Publish' }}</button>
+          <button class="button quiet" type="submit" [disabled]="busy()">Save as draft</button>
+        }
+      </div>
+    </form>
+  </div>
+}

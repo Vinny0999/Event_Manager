@@ -1,0 +1,109 @@
+<section class="hero">
+  <h1 class="hero-title rise">Be there.</h1>
+  <p class="lead rise" style="--i: 1">Find something worth leaving home for.</p>
+  <p class="actions rise" style="--i: 2">
+    <a class="button" routerLink="/events">Browse events</a>
+    @if (!auth.isOrganizer()) {
+      <a class="more" routerLink="/auth/register" [queryParams]="{ role: 'organizer' }">Host your own <app-icon name="right" /></a>
+    } @else {
+      <a class="more" routerLink="/organizer/events/new">Create an event <app-icon name="right" /></a>
+    }
+  </p>
+
+  @if (fan().length === 3) {
+    <div class="fan" aria-hidden="true">
+      @for (event of fan(); track event._id; let i = $index) {
+        <div class="slot" [style.--slot]="[0, -1, 1][i]"><app-pass [event]="event" /></div>
+      }
+    </div>
+  } @else if (failed()) {
+    <div class="notice error failure">
+      <span>We couldn’t load events right now. <button class="more" type="button" (click)="retry()">Try again</button></span>
+    </div>
+  }
+</section>
+
+@if (fan()[0]; as event) {
+  <section class="story on-dark" appDarkSection appScrollProgress aria-label="How it works">
+    <div class="stage">
+      <div class="steps">
+        <div class="step">
+          <h2 class="section-title">Find it.</h2>
+          <p class="lead">Concerts, talks, races and suppers, sorted by what you like and where you are.</p>
+        </div>
+        <div class="step">
+          <h2 class="section-title">Book it.</h2>
+          <p class="lead">Pick a ticket, add your name, done. The seats are yours from the moment you check out.</p>
+        </div>
+        <div class="step">
+          <h2 class="section-title">Walk in.</h2>
+          <p class="lead">Turn your ticket over and show the code. The organizer checks you in at the door.</p>
+        </div>
+      </div>
+      <div class="turntable" aria-hidden="true">
+        <div class="flip">
+          <app-pass class="front" [event]="event" [typeName]="event.ticketTypes[0].name" [quantity]="2" />
+          <div class="back">
+            <app-pass [event]="event" code="EventManager" number="Your ticket number" />
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="coming-up">
+    <div class="heading">
+      <h2 class="section-title" appReveal>Coming up.</h2>
+      <a class="more" routerLink="/events" appReveal="1">See all events <app-icon name="right" /></a>
+    </div>
+    <app-gallery label="Upcoming events">
+      @for (event of events(); track event._id; let i = $index) {
+        <app-event-card [event]="event" [appReveal]="i < 5 ? i : 0" />
+      }
+    </app-gallery>
+  </section>
+
+  <section class="statement" appScrollProgress="enter">
+    <p [style.--count]="words.length">
+      @for (word of words; track $index) {<span [style.--i]="$index">{{ word }} </span>}
+    </p>
+  </section>
+
+  <section class="topics">
+    <h2 class="section-title" appReveal>What are you in the mood for?</h2>
+    <div class="bento">
+      @for (topic of topics(); track topic.category._id; let i = $index) {
+        <a routerLink="/events" [queryParams]="{ category: topic.category._id }" [style.--span]="topic.span" [appReveal]="i % 3">
+          <app-event-art [category]="topic.category" [wide]="topic.span > 1" />
+          <span class="label"><strong>{{ topic.category.name }}</strong>{{ topic.category.eventsCount }} {{ topic.category.eventsCount === 1 ? 'event' : 'events' }}</span>
+        </a>
+      }
+    </div>
+  </section>
+}
+
+<section class="hosting">
+  <h2 class="section-title" appReveal>Put on something of your own.</h2>
+  <div class="hosting-tiles">
+    <article class="tile" appReveal>
+      <app-icon name="tag" />
+      <h3 class="tile-title">Set your own prices.</h3>
+      <p class="muted">Offer free, paid and limited tickets for the same event, and choose how many each person can buy.</p>
+    </article>
+    <article class="tile" appReveal="1">
+      <app-icon name="chart" />
+      <h3 class="tile-title">Watch seats fill.</h3>
+      <p class="muted">See what has sold for every ticket type, and who is coming.</p>
+    </article>
+    <article class="tile" appReveal="2">
+      <app-icon name="scan" />
+      <h3 class="tile-title">Run the door.</h3>
+      <p class="muted">Enter a ticket code to check someone in. Each one works exactly once.</p>
+    </article>
+  </div>
+  @if (auth.isOrganizer()) {
+    <a class="button" routerLink="/organizer">Go to your events</a>
+  } @else {
+    <a class="button" routerLink="/auth/register" [queryParams]="{ role: 'organizer' }">Start organizing</a>
+  }
+</section>

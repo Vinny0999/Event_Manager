@@ -40,3 +40,8 @@ out/
 .env.development.local
 .env.test.local
 .env.production.local
+
+# Uploaded images
+backend/uploads/**
+!backend/uploads/events/
+!backend/uploads/events/.gitkeep

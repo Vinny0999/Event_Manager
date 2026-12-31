@@ -1,0 +1,47 @@
+<header class="masthead"><h1 class="rise">Hello, {{ auth.user()?.firstName }}. <span>Here’s what’s next.</span></h1></header>
+
+<div class="grid wrap">
+  @if (next(); as ticket) {
+    <a class="tile next" routerLink="/tickets">
+      <span class="words">
+        <span class="soon">{{ countdown() }}</span>
+        <strong class="section-title">{{ ticket.event.title }}</strong>
+        <span class="muted">{{ ticket.event.dateTime | eventWhen }}<br>{{ ticket.event.venue.name }}, {{ ticket.event.venue.address.city }}</span>
+        <span class="more">Show ticket <app-icon name="right" /></span>
+      </span>
+      <span class="pass-shadow" aria-hidden="true"><app-pass [event]="ticket.event" [typeName]="ticket.ticketType.name" [quantity]="ticket.quantity" /></span>
+    </a>
+  } @else if (ready()) {
+    <div class="tile next empty">
+      <span class="words">
+        <strong class="section-title">Nothing booked yet.</strong>
+        <span class="muted">Your next ticket will show up here.</span>
+        <a class="button" routerLink="/events">Browse events</a>
+      </span>
+    </div>
+  } @else {
+    <div class="skeleton next"></div>
+  }
+
+  @if (stats.hasValue()) {
+    <div class="tile stat"><strong [appCountUp]="stats.value().tickets"></strong><span>{{ stats.value().tickets === 1 ? 'ticket booked' : 'tickets booked' }}</span></div>
+    <div class="tile stat"><strong [appCountUp]="stats.value().attended"></strong><span>{{ stats.value().attended === 1 ? 'event attended' : 'events attended' }}</span></div>
+    <div class="tile stat"><strong [appCountUp]="stats.value().spent" [format]="money"></strong><span>spent on tickets</span></div>
+    <a class="tile stat action" [routerLink]="auth.isOrganizer() ? '/organizer' : '/events'">
+      <app-icon [name]="auth.isOrganizer() ? 'chart' : 'search'" />
+      <span>{{ auth.isOrganizer() ? 'Manage your events' : 'Find something new' }}</span>
+    </a>
+  }
+</div>
+
+@if (saved().length) {
+  <section class="list wrap">
+    <h2 class="tile-title">Saved for later</h2>
+    <div class="card-grid">@for (event of saved(); track event._id; let i = $index) { <app-event-card [event]="event" [appReveal]="i % 4" /> }</div>
+  </section>
+} @else if (popular().length) {
+  <section class="list wrap">
+    <h2 class="tile-title">Popular right now <span class="muted">Tap a heart to save one here.</span></h2>
+    <div class="card-grid">@for (event of popular(); track event._id; let i = $index) { <app-event-card [event]="event" [appReveal]="i % 4" /> }</div>
+  </section>
+}

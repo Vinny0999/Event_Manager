@@ -1,127 +1,91 @@
-const express = require('express');
+const { Router } = require('express');
+const { body } = require('express-validator');
+const ApiError = require('../lib/ApiError');
+const { asyncHandler, ok } = require('../lib/http');
+const { pick } = require('../lib/text');
+const { authenticate } = require('../middleware/auth');
+const validate = require('../middleware/validate');
+const Event = require('../models/Event');
+const Ticket = require('../models/Ticket');
 const User = require('../models/User');
-const { requireRole } = require('../middleware/auth');
-const router = express.Router();
+const accounts = require('../services/accounts');
+const { idParam, name, newPassword, phone } = require('./validators');
 
-// @route   GET /api/users/profile
-// @desc    Get current user profile
-// @access  Private
-router.get('/profile', async (req, res) => {
-  try {
-    const user = await User.findById(req.user._id)
-      .populate('preferences.categories', 'name icon color')
-      .select('-password');
+const router = Router();
+router.use(authenticate);
 
-    res.json({
-      success: true,
-      data: { user }
-    });
-  } catch (error) {
-    console.error('Get profile error:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Internal server error'
-    });
-  }
-});
+router.get('/profile', (req, res) => ok(res, { user: req.user }));
 
-// @route   PUT /api/users/profile
-// @desc    Update user profile
-// @access  Private
-router.put('/profile', async (req, res) => {
-  try {
-    const allowedUpdates = [
-      'firstName', 'lastName', 'phone', 'avatar', 'preferences', 
-      'socialProfiles', 'address', 'dateOfBirth'
-    ];
-    
-    const updates = {};
-    Object.keys(req.body).forEach(key => {
-      if (allowedUpdates.includes(key)) {
-        updates[key] = req.body[key];
+router.put(
+  '/profile',
+  validate([name('firstName', 'First name').optional(), name('lastName', 'Last name').optional(), phone()]),
+  asyncHandler(async (req, res) => {
+    req.user.set(pick(req.body, ['firstName', 'lastName', 'preferences', 'address', 'dateOfBirth']));
+    // An empty phone number clears it; the model would reject '' as malformed.
+    if (req.body.phone !== undefined) req.user.phone = req.body.phone || undefined;
+    await req.user.save();
+    ok(res, { user: req.user }, 'Profile updated');
+  })
+);
+
+router.get('/stats', asyncHandler(async (req, res) => {
+  const [totals] = await Ticket.aggregate([
+    { $match: { user: req.user._id, status: { $in: ['confirmed', 'used'] } } },
+    {
+      $group: {
+        _id: null,
+        tickets: { $sum: '$quantity' },
+        attended: { $sum: { $cond: [{ $eq: ['$status', 'used'] }, 1, 0] } },
+        spent: { $sum: '$totalAmount' }
       }
-    });
-
-    const user = await User.findByIdAndUpdate(
-      req.user._id,
-      updates,
-      { new: true, runValidators: true }
-    ).select('-password');
-
-    res.json({
-      success: true,
-      message: 'Profile updated successfully',
-      data: { user }
-    });
-  } catch (error) {
-    console.error('Update profile error:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Internal server error'
-    });
-  }
-});
-
-// @route   POST /api/users/change-password
-// @desc    Change user password
-// @access  Private
-router.post('/change-password', async (req, res) => {
-  try {
-    const { currentPassword, newPassword } = req.body;
-
-    if (!currentPassword || !newPassword) {
-      return res.status(400).json({
-        success: false,
-        message: 'Current password and new password are required'
-      });
     }
+  ]);
+  const { tickets = 0, attended = 0, spent = 0 } = totals || {};
+  ok(res, { stats: { tickets, attended, spent, saved: req.user.favorites.length } });
+}));
 
-    const user = await User.findById(req.user._id).select('+password');
-    
-    // Verify current password
-    const isCurrentPasswordValid = await user.comparePassword(currentPassword);
-    if (!isCurrentPasswordValid) {
-      return res.status(400).json({
-        success: false,
-        message: 'Current password is incorrect'
-      });
-    }
+router.get('/favorites', asyncHandler(async (req, res) => {
+  const events = await Event.find({ _id: { $in: req.user.favorites }, status: { $ne: 'draft' }, visibility: { $ne: 'private' } })
+    .populate('category', 'name slug icon color')
+    .populate('organizer', 'firstName lastName avatar')
+    .sort({ 'dateTime.start': 1 });
+  ok(res, { events });
+}));
 
-    // Update password
-    user.password = newPassword;
-    await user.save();
+const setFavorite = (saved) => asyncHandler(async (req, res) => {
+  const { id } = req.params;
+  if (saved && !(await Event.exists({ _id: id }))) throw ApiError.notFound('Event');
 
-    res.json({
-      success: true,
-      message: 'Password changed successfully'
-    });
-  } catch (error) {
-    console.error('Change password error:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Internal server error'
-    });
-  }
+  const operator = saved ? '$addToSet' : '$pull';
+  const result = await User.updateOne(
+    { _id: req.user._id, favorites: saved ? { $ne: id } : id },
+    { [operator]: { favorites: id } }
+  );
+  if (result.modifiedCount) await Event.updateOne({ _id: id }, { $inc: { 'analytics.favorites': saved ? 1 : -1 } });
+
+  const { favorites } = await User.findById(req.user._id).select('favorites');
+  ok(res, { favorites });
 });
+router.put('/favorites/:id', validate([idParam()]), setFavorite(true));
+router.delete('/favorites/:id', validate([idParam()]), setFavorite(false));
 
-// @route   DELETE /api/users/account
-// @desc    Deactivate user account
-// @access  Private
-router.delete('/account', async (req, res) => {
-  try {
-    await User.findByIdAndUpdate(req.user._id, { isActive: false });
+router.post(
+  '/change-password',
+  validate([
+    body('currentPassword').isString().notEmpty().withMessage('Enter your current password'),
+    newPassword('newPassword')
+  ]),
+  asyncHandler(async (req, res) => {
+    const { currentPassword, newPassword: next } = req.body;
+    ok(res, await accounts.changePassword(req.user._id, currentPassword, next), 'Password changed');
+  })
+);
 
-    res.json({
-      success: true,
-      message: 'Account deactivated successfully'
-    });
-  } catch (error) {
-    console.error('Deactivate account error:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Internal server error'
-    });
-  }
-});
+router.delete('/account', asyncHandler(async (req, res) => {
+  if (req.user.role === 'admin') throw ApiError.badRequest('Administrators cannot deactivate their own account');
+  req.user.isActive = false;
+  await req.user.save();
+  ok(res, null, 'Account deactivated');
+}));
 
 module.exports = router;

@@ -1,0 +1,93 @@
+@if (event(); as event) {
+  <header class="masthead split">
+    <div>
+      <a class="back" routerLink="/organizer"><app-icon name="left" />Your events</a>
+      <h1>{{ event.title }}</h1>
+      <p class="muted">{{ event.dateTime | eventWhen }}, {{ event.venue.name }} · <span class="status" [class]="status().tone">{{ status().label }}</span></p>
+    </div>
+    <div class="manage-actions">
+      @if (event.status === 'draft') { <button class="button" type="button" [disabled]="busy()" (click)="setStatus('published', 'Published. Tickets are on sale.')">Publish</button> }
+      @if (event.status !== 'cancelled') { <a class="button quiet" [routerLink]="['/organizer/events', event._id, 'edit']">Edit</a> }
+      <a class="button quiet" [routerLink]="['/events', event._id]">View page</a>
+    </div>
+  </header>
+
+  <div class="wrap body">
+    <dl class="totals">
+      <div><dd>{{ event.totalSold.toLocaleString('en-US') }}</dd><dt>of {{ event.totalTickets.toLocaleString('en-US') }} sold</dt></div>
+      <div><dd>{{ revenue() ? (revenue() | price) : '$0' }}</dd><dt>in ticket sales</dt></div>
+      <div><dd>{{ event.analytics.views.toLocaleString('en-US') }}</dd><dt>page views</dt></div>
+    </dl>
+
+    <div class="columns">
+      <section class="tile types">
+        <h2 class="tile-title">Tickets</h2>
+        <ul>
+          @for (type of event.ticketTypes; track type._id) {
+            <li>
+              <span><strong>{{ type.name }}</strong>&ngsp;<span class="muted">{{ type.price | price }}</span></span>
+              <span class="small muted">{{ type.sold }} of {{ type.quantity }}</span>
+              <span class="meter"><span [style.width.%]="(type.sold / type.quantity) * 100"></span></span>
+            </li>
+          }
+        </ul>
+      </section>
+
+      <section class="tile door">
+        <h2 class="tile-title">At the door</h2>
+        <form (submit)="$event.preventDefault(); admit()">
+          <app-field label="Ticket number or code" [control]="code"><input [formControl]="code" placeholder=" " autocomplete="off" autocapitalize="characters" spellcheck="false"></app-field>
+          <button class="button" type="submit" [disabled]="busy()">Check in</button>
+        </form>
+        @if (checkIn(); as result) {
+          <p class="notice result" [class.ok]="result.ok" [class.error]="!result.ok" role="status"><app-icon [name]="result.ok ? 'check' : 'close'" />{{ result.message }}</p>
+        }
+      </section>
+    </div>
+
+    <section class="attendees">
+      <h2 class="tile-title">Guest list <span class="muted">{{ guests().length ? arrived() + ' of ' + guests().length + ' orders checked in' : '' }}</span></h2>
+      @if (attendees.status() === 'error') {
+        <p class="notice error">The guest list didn’t load. <button class="more" type="button" (click)="attendees.reload()">Try again</button></p>
+      } @else if (guests().length) {
+        <ul class="rows">
+          @for (guest of guests(); track guest._id) {
+            <li>
+              <span><strong>{{ guest.attendeeInfo.firstName }} {{ guest.attendeeInfo.lastName }}</strong><br>
+                <span class="small muted">{{ guest.quantity }} × {{ guest.ticketType.name }} · {{ guest.ticketNumber }}</span></span>
+              <span class="status" [class.good]="guest.status === 'used'">{{ guest.status === 'used' ? 'Checked in' : 'Expected' }}</span>
+            </li>
+          }
+        </ul>
+      } @else if (attendees.hasValue()) {
+        <p class="muted">Orders placed here will be listed by name.</p>
+      }
+    </section>
+
+    @if (event.status !== 'cancelled') {
+      <section class="attendees">
+        <button class="button danger" type="button" (click)="confirmSheet()?.open()">{{ event.status === 'draft' ? 'Delete draft' : 'Cancel event' }}</button>
+      </section>
+    }
+  </div>
+
+  <app-sheet [label]="event.status === 'draft' ? 'Delete draft' : 'Cancel event'" [locked]="busy()">
+    @if (event.status === 'draft') {
+      <h2 class="tile-title">Delete this draft?</h2>
+      <p class="muted question">It will be gone for good.</p>
+      <div class="sheet-actions">
+        <button class="button danger" type="button" [disabled]="busy()" (click)="remove()">Delete draft</button>
+        <button class="more" type="button" (click)="confirmSheet()?.close()">Keep it</button>
+      </div>
+    } @else {
+      <h2 class="tile-title">Cancel this event?</h2>
+      <p class="muted question">Sales stop immediately. Everyone with a ticket can then claim a full refund from their tickets page. Contact your guests to let them know.</p>
+      <div class="sheet-actions">
+        <button class="button danger" type="button" [disabled]="busy()" (click)="setStatus('cancelled', 'Event cancelled')">Cancel event</button>
+        <button class="more" type="button" (click)="confirmSheet()?.close()">Keep it</button>
+      </div>
+    }
+  </app-sheet>
+} @else if (details.status() === 'error') {
+  <app-empty title="This event didn’t load" text="It may have been removed." retryable (retry)="details.reload()" />
+}

@@ -1,0 +1,14 @@
+.sections { max-width: 1024px; margin-inline: auto; padding: 0 22px clamp(72px, 9vw, 120px); }
+section {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 6fr);
+  gap: 24px clamp(32px, 6vw, 80px);
+  padding: 44px 0;
+  border-top: 1px solid var(--line);
+  p { margin-top: 8px; }
+  @media (max-width: 833px) { grid-template-columns: minmax(0, 1fr); }
+}
+.form .button { justify-self: start; }
+.notice { margin-bottom: 28px; }
+.question { margin-top: 10px; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 26px; margin-top: 28px; }

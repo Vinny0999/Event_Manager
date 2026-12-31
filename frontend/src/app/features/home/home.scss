@@ -1,0 +1,172 @@
+/* ---------- Opening ---------- */
+.hero {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: clamp(56px, 9vh, 104px) 22px 0;
+  overflow: hidden;
+  text-align: center;
+  background: linear-gradient(#fff, var(--wash));
+
+  .lead { margin-top: 14px; color: var(--ink); }
+  .actions { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 14px 28px; margin-top: 26px; }
+}
+.failure { margin: 56px 0 96px; }
+
+.fan {
+  position: relative;
+  width: 100%;
+  height: clamp(330px, 46vh, 460px);
+  margin-top: clamp(40px, 7vh, 72px);
+}
+.slot {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 330px;
+  margin-left: -165px;
+  z-index: calc(1 - var(--slot) * var(--slot));
+  filter: drop-shadow(0 18px 40px rgb(0 0 0 / 0.16));
+  transform: translate(calc(var(--slot) * min(78%, 27vw)), calc(var(--slot) * var(--slot) * 44px)) rotate(calc(var(--slot) * 9deg));
+  animation: deal 1.3s var(--spring) 0.35s backwards;
+}
+@keyframes deal { from { opacity: 0; transform: translateY(260px) scale(0.9); } }
+
+/* ---------- Find it, book it, walk in ---------- */
+.story {
+  --turn: clamp(0, (var(--p, 0) - 0.6) / 0.2, 1);
+  --second: clamp(0, (var(--p, 0) - 0.26) / 0.12, 1);
+  height: 380vh;
+  background: #000;
+  color: #f5f5f7;
+}
+.stage {
+  position: sticky;
+  top: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  gap: 40px;
+  height: 100vh;
+  padding: var(--nav) max(22px, calc((100vw - 1080px) / 2)) 0;
+  overflow: hidden;
+}
+.steps { display: grid; }
+.step {
+  grid-area: 1 / 1;
+  align-self: center;
+  max-width: 440px;
+
+  h2 { font-size: clamp(48px, 7.4vw, 96px); line-height: 1.03; letter-spacing: -0.035em; }
+  .lead { margin-top: 18px; color: #a1a1a6; }
+
+  &:nth-child(1) { opacity: calc(1 - var(--second) * 2.4); transform: translateY(calc(var(--second) * -70px)); }
+  &:nth-child(2) {
+    opacity: calc((var(--second) * 3 - 1) * (1 - var(--turn) * 2.8));
+    transform: translateY(calc((1 - var(--second)) * 70px - var(--turn) * 70px));
+  }
+  &:nth-child(3) { opacity: calc(var(--turn) * 3 - 0.7); transform: translateY(calc((1 - var(--turn)) * 70px)); }
+}
+
+.turntable { justify-self: center; width: min(340px, 78vw); perspective: 1600px; }
+.flip {
+  position: relative;
+  transform-style: preserve-3d;
+  transform: scale(calc(0.9 + var(--p, 0) * 0.12)) rotateX(calc((1 - var(--second)) * 8deg)) rotateY(calc(-24deg * (1 - var(--second)) + var(--turn) * 180deg));
+}
+.front, .back { backface-visibility: hidden; }
+.back { position: absolute; inset: 0; display: grid; align-items: center; transform: rotateY(180deg); }
+/* The fields fill in as the ticket is booked. */
+.front ::ng-deep dl > :nth-child(n + 3) { opacity: var(--second); transform: translateY(calc((1 - var(--second)) * 14px)); }
+
+@media (max-width: 833px) {
+  .stage { grid-template-columns: 1fr; grid-template-rows: auto 1fr; gap: 12px; padding-top: calc(var(--nav) + 32px); text-align: center; }
+  .steps { justify-items: center; }
+  .step .lead { margin-top: 8px; font-size: 17px; }
+  /* Sized so that the taller side, with the code, still fits below the text on a short phone. */
+  .turntable { align-self: start; width: min(280px, 72vw, calc(52svh - 110px)); }
+  .back { align-items: start; }
+}
+
+/* ---------- Coming up ---------- */
+.coming-up { padding: clamp(72px, 10vw, 130px) 0 clamp(56px, 8vw, 100px); background: var(--wash); }
+.heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 24px; padding: 0 var(--gutter) 28px; }
+.coming-up app-event-card { flex: 0 0 min(320px, 80vw); height: auto; scroll-snap-align: start; }
+
+/* ---------- Statement ---------- */
+.statement {
+  padding: clamp(110px, 18vw, 230px) max(22px, calc((100vw - 980px) / 2));
+  font-size: clamp(34px, 5.6vw, 68px);
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.024em;
+
+  p { text-wrap: balance; }
+  span { opacity: clamp(0.14, (var(--p, 1) * 1.15 - 0.15) * (var(--count) + 4) - var(--i), 1); }
+}
+
+/* ---------- Topics ---------- */
+.topics { padding: 0 var(--gutter) clamp(72px, 10vw, 130px); }
+.bento {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  grid-auto-rows: 300px;
+  gap: 20px;
+  margin-top: 36px;
+
+  a {
+    position: relative;
+    grid-column: span var(--span);
+    border-radius: var(--radius-large);
+    overflow: hidden;
+    color: #fff;
+    isolation: isolate;
+
+    &:hover { text-decoration: none; }
+    &::after { content: ''; position: absolute; inset: 40% 0 0; background: linear-gradient(transparent, rgb(0 0 0 / 0.72)); }
+  }
+  app-event-art { position: absolute; inset: 0; transition: transform 1s var(--ease); }
+  a:hover app-event-art { transform: scale(1.05); }
+  .label { position: absolute; z-index: 1; left: 24px; right: 24px; bottom: 20px; font-size: 14px; letter-spacing: -0.016em; }
+  strong { display: block; font-size: 24px; font-weight: 600; line-height: 1.17; letter-spacing: 0.009em; }
+
+  @media (max-width: 1000px) { grid-template-columns: repeat(2, 1fr); grid-auto-rows: 240px; a { grid-column: span min(2, var(--span)); } }
+  @media (max-width: 480px) {
+    gap: 12px; grid-auto-rows: 190px;
+    .label { left: 16px; right: 16px; bottom: 14px; }
+    strong { font-size: 19px; }
+  }
+}
+
+/* ---------- Hosting ---------- */
+.hosting {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 40px;
+  padding: clamp(72px, 10vw, 130px) var(--gutter);
+  background: var(--wash);
+  text-align: center;
+}
+.hosting-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 20px;
+  width: 100%;
+  text-align: left;
+
+  .tile { border-radius: var(--radius-large); padding: 32px 30px 40px; }
+  app-icon { width: 40px; height: 40px; margin-bottom: 26px; color: var(--blue); }
+  p { margin-top: 10px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .story { height: auto; padding-block: 96px; }
+  .stage { position: static; height: auto; }
+  .steps { gap: 48px; }
+  .step, .step:nth-child(n) { grid-area: auto; opacity: 1; transform: none; }
+  .flip { transform: none; }
+  .front ::ng-deep dl > :nth-child(n + 3) { opacity: 1; transform: none; }
+  .statement span { opacity: 1; }
+}

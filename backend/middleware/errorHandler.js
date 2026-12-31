@@ -1,63 +1,42 @@
-// Global error handling middleware
-const errorHandler = (err, req, res, next) => {
-  let error = { ...err };
-  error.message = err.message;
+const ApiError = require('../lib/ApiError');
 
-  // Log error
-  console.error('Error:', err);
+/** Translates library errors into client-safe ApiErrors. Anything unknown stays a 500. */
+const normalize = (err) => {
+  if (err instanceof ApiError) return err;
 
-  // Mongoose bad ObjectId
-  if (err.name === 'CastError') {
-    const message = 'Resource not found';
-    error = { message, statusCode: 404 };
-  }
-
-  // Mongoose duplicate key
-  if (err.code === 11000) {
-    const field = Object.keys(err.keyValue)[0];
-    const message = `${field.charAt(0).toUpperCase() + field.slice(1)} already exists`;
-    error = { message, statusCode: 400 };
-  }
-
-  // Mongoose validation error
+  if (err.name === 'CastError') return ApiError.notFound();
   if (err.name === 'ValidationError') {
-    const message = Object.values(err.errors).map(val => val.message).join(', ');
-    error = { message, statusCode: 400 };
+    return ApiError.badRequest(Object.values(err.errors).map((e) => e.message).join(', '));
   }
-
-  // JWT errors
-  if (err.name === 'JsonWebTokenError') {
-    const message = 'Invalid token';
-    error = { message, statusCode: 401 };
+  if (err.code === 11000) {
+    const field = Object.keys(err.keyValue || { value: 1 })[0];
+    return ApiError.conflict(`That ${field} is already in use`);
   }
-
-  if (err.name === 'TokenExpiredError') {
-    const message = 'Token expired';
-    error = { message, statusCode: 401 };
+  if (err.name === 'TokenExpiredError') return ApiError.unauthorized('Token expired');
+  if (err.name === 'JsonWebTokenError') return ApiError.unauthorized('Invalid token');
+  if (err.name === 'MulterError') {
+    return ApiError.badRequest(
+      err.code === 'LIMIT_FILE_SIZE' ? 'Each image must be smaller than 5 MB' : 'Too many files uploaded'
+    );
   }
-
-  // Stripe errors
-  if (err.type && err.type.startsWith('Stripe')) {
-    const message = err.message || 'Payment processing error';
-    error = { message, statusCode: 400 };
+  if (typeof err.type === 'string' && err.type.startsWith('Stripe')) {
+    return new ApiError(402, err.type === 'StripeCardError' ? err.message : 'The payment could not be processed');
   }
+  // body-parser and friends mark client mistakes with a 4xx status.
+  if (err.expose && err.status >= 400 && err.status < 500) return new ApiError(err.status, err.message);
 
-  // File upload errors
-  if (err.code === 'LIMIT_FILE_SIZE') {
-    const message = 'File too large';
-    error = { message, statusCode: 400 };
-  }
-
-  if (err.code === 'LIMIT_UNEXPECTED_FILE') {
-    const message = 'Too many files uploaded';
-    error = { message, statusCode: 400 };
-  }
-
-  res.status(error.statusCode || 500).json({
-    success: false,
-    message: error.message || 'Internal Server Error',
-    ...(process.env.NODE_ENV === 'development' && { stack: err.stack })
-  });
+  return new ApiError(500, 'Something went wrong. Please try again.');
 };
 
-module.exports = errorHandler;
+// Express recognises error middleware by its four arguments.
+// eslint-disable-next-line no-unused-vars
+module.exports = (err, req, res, next) => {
+  const error = normalize(err);
+  if (error.statusCode >= 500) console.error(`${req.method} ${req.originalUrl}`, err);
+
+  res.status(error.statusCode).json({
+    success: false,
+    message: error.message,
+    ...(error.errors && { errors: error.errors })
+  });
+};
